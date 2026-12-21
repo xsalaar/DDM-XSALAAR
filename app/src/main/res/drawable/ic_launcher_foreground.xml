@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DDM mark: a bold "D" with a download arrow cut through it, plus speed streaks -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#C6F432"
+        android:fillType="evenOdd"
+        android:pathData="M37,32 L55,32 A22,22 0 0 1 55,76 L37,76 Z M51,40 L59,40 L59,54 L65,54 L55,66 L45,54 L51,54 Z" />
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M29,42 L33,42 L33,46 L29,46 A2,2 0 0 1 29,42 Z" />
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M24,52 L33,52 L33,56 L24,56 A2,2 0 0 1 24,52 Z" />
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M29,62 L33,62 L33,66 L29,66 A2,2 0 0 1 29,62 Z" />
+</vector>

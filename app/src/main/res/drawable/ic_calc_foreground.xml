@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Disguise icon: a generic calculator (screen + 3x3 keys), drawn inside the 66dp safe zone -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,30h34a4,4 0 0 1 4,4v40a4,4 0 0 1 -4,4h-34a4,4 0 0 1 -4,-4v-40a4,4 0 0 1 4,-4z" />
+    <path
+        android:fillColor="#3D5AFE"
+        android:pathData="M39,35h30v9h-30z" />
+    <path
+        android:fillColor="#3D5AFE"
+        android:pathData="M39,49h7v6h-7z M50.5,49h7v6h-7z M62,49h7v6h-7z M39,59h7v6h-7z M50.5,59h7v6h-7z M62,59h7v6h-7z M39,69h7v5h-7z M50.5,69h7v5h-7z" />
+    <path
+        android:fillColor="#FF9100"
+        android:pathData="M62,69h7v5h-7z" />
+</vector>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DDM</string>
+    <string name="tile_label">DDM paste</string>
+    <string name="calc_label">Calculator</string>
+    <string name="widget_desc">Download speed, Paste, Stop all and Start all</string>
+</resources>

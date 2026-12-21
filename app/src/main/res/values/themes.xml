@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DDM" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ddm_bg</item>
+        <item name="android:colorAccent">@color/ddm_accent</item>
+    </style>
+
+    <!-- System splash (Android 12+ style, back-ported to 10/11 by core-splashscreen) -->
+    <style name="Theme.DDM.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/ddm_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.DDM</item>
+    </style>
+
+    <style name="Theme.DDM.Transparent" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowNoDisplay">false</item>
+    </style>
+
+    <!-- Download popup: transparent window so the app underneath stays visible -->
+    <style name="Theme.DDM.Popup" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

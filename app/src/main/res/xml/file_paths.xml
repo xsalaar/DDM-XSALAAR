@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only DDM's own folders can be shared or opened through the file provider. -->
+<paths>
+    <external-path name="ddm" path="Download/DDM/" />
+    <external-files-path name="app_files" path="Download/" />
+    <cache-path name="cache" path="share/" />
+    <!-- Vault files: shared one at a time with a temporary read grant -->
+    <files-path name="vault" path="vault/" />
+    <files-path name="vault_decoy" path="vault_decoy/" />
+</paths>

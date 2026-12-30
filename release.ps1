@@ -37,7 +37,7 @@ $behind = (git rev-list --count 'HEAD..origin/main').Trim()
 if ([int]$behind -gt 0) { Stop-Release "GitHub has $behind commit(s) you don't. Run: git pull --rebase" }
 
 # The release key must be in the repository secrets, or the workflow refuses to publish.
-$secrets = gh secret list 2>$null
+$secrets = (gh secret list 2>$null) -join "`n"
 if ($secrets -notmatch 'DDM_KEYSTORE_BASE64') { Stop-Release 'Secret DDM_KEYSTORE_BASE64 is not set on the repository (see README, Build it yourself).' }
 
 if ($DryRun) { Write-Host 'Dry run: all checks passed. Nothing was pushed.' -ForegroundColor Green; exit 0 }

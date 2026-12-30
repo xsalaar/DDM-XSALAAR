@@ -65,6 +65,10 @@ import com.dedseec.ddm.ui.theme.TextMid
 @Composable
 fun FormatSheetHost(vm: AppViewModel) {
     val sheet by vm.sheet.collectAsState()
+    // While the video engine looks for formats: screen kept on but dimmed, and DDM comes back to the
+    // front when they're found if the user switched apps in the meantime.
+    KeepScreenDimmedWhile(sheet is Sheet.Loading)
+    ResurfaceWhenReady(loading = sheet is Sheet.Loading, title = "Video formats are ready")
     if (sheet is Sheet.Hidden) return
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
@@ -78,7 +82,12 @@ fun FormatSheetHost(vm: AppViewModel) {
                     val status by vm.extractStatus.collectAsState()
                     LoadingContent(s.url, status)
                 }
-                is Sheet.Media -> MediaContent(s.info, onDownload = { opt -> vm.download(s.info, opt) })
+                is Sheet.Media -> {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    MediaContent(s.info, onDownload = { opt ->
+                        com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) { vm.download(s.info, opt) }
+                    })
+                }
                 is Sheet.Error -> ErrorContent(s, onFile = { vm.downloadAsFile(s.url) }, onClose = { vm.closeSheet() })
                 is Sheet.Batch -> BatchContent(s.urls, onAll = { vm.downloadBatch(s.urls) }, onClose = { vm.closeSheet() })
                 Sheet.Hidden -> Unit

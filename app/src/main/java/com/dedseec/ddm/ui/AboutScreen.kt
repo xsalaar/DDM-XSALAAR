@@ -3,6 +3,8 @@ package com.dedseec.ddm.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PrivacyTip
@@ -55,6 +58,33 @@ private fun openUrl(ctx: android.content.Context, url: String) {
     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/**
+ * "Try DDM for Windows": the desktop version, on GitHub. Shown on About and in Settings; opens the
+ * project page in the phone's browser, where it can be sent to a PC or bookmarked.
+ */
+@Composable
+fun WindowsPromoCard(modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val shape = RoundedCornerShape(16.dp)
+    androidx.compose.foundation.layout.Row(
+        modifier.fillMaxWidth()
+            .clip(shape)
+            .background(com.dedseec.ddm.ui.theme.CardHi)
+            .border(1.dp, Lime.copy(alpha = 0.5f), shape)
+            .clickable { openUrl(ctx, Constants.WINDOWS_URL) }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.DesktopWindows, null, tint = Lime, modifier = Modifier.size(26.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("Try DDM for Windows", color = TextHi, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            Text("The same fast downloader on your PC. Free, on GitHub.", color = TextLo, fontSize = 12.sp)
+        }
+        Text("Get it", color = Lime, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+}
+
 @Composable
 fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit) {
     val ctx = LocalContext.current
@@ -85,12 +115,16 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "A fast, private download manager for files, videos, reels, Shorts, statuses and torrents — " +
-                        "with multi-part speed, resume, proxy & Tor, and compression tools. No account, no ads, no tracking.",
+                        "with multi-part speed, resume, proxy & Tor, and compression tools. No account, free, supported by ads.",
                     color = TextLo, fontSize = 13.sp, lineHeight = 18.sp,
                 )
             }
 
             Spacer(Modifier.height(16.dp))
+            WindowsPromoCard()
+            Spacer(Modifier.height(12.dp))
+            com.dedseec.ddm.ads.SupportWithAdButton()
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { openUrl(ctx, Constants.SITE_URL) },
                 modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(14.dp),
@@ -158,8 +192,14 @@ object PrivacyPolicy {
             "DDM (DedSec Download Manager) is made by ${Constants.ORG_NAME} (\"we\"). " +
             "This policy explains what the app does with your information. Website: ${Constants.SITE_URL}.",
         "Information we collect" to
-            "None. DDM has no account, no sign-in, no ads, no analytics and no crash-reporting service. " +
-            "We do not collect, store, sell or share any personal information, and nothing you do in the app is sent to us.",
+            "DDM itself has no account, no sign-in, no analytics and no crash-reporting service. " +
+            "We do not collect or sell personal information, and what you download is never sent to us.",
+        "Advertising" to
+            "DDM is free and is paid for by ads served by Start.io. To show and measure ads, the Start.io SDK may collect " +
+            "your device's advertising ID, IP address, device and app information and how you interact with ads, as described " +
+            "in Start.io's own privacy policy (start.io). Where the law requires it, you are asked for consent before personalised " +
+            "ads are shown. You can reset or delete your advertising ID in your phone's Google / privacy settings. " +
+            "Ads never see the files, links or videos you download.",
         "Clipboard" to
             "If \"Check clipboard when DDM opens\" is on, DDM reads the text you last copied when you open the app, " +
             "or when you tap the DDM tile, notification shortcut or bubble, to find a link. This happens only on your device. " +

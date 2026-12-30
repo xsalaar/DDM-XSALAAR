@@ -31,6 +31,8 @@
     <!-- Installing DDM's own updates from its GitHub releases. The user grants this once, Android
          confirms every install, and the update is refused unless it is signed by the same key. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Brings DDM back to the front when video formats are found after the user switched apps. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
 
     <!-- Apps DDM checks for: WhatsApp, WhatsApp Business (status saver) and Orbot (Tor) -->
     <queries>
@@ -56,19 +58,14 @@
         android:theme="@style/Theme.DDM"
         android:usesCleartextTraffic="true">
 
-        <!--
-            AdMob refuses to start without this and the app crashes on launch, so it must be a real
-            app id before release. The value below is Google's own sample id: it serves test ads and
-            must be replaced with yours from the AdMob console.
-        -->
+        <!-- Start.io ads. The App ID is set once, in app/build.gradle.kts (startIoAppId). -->
         <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
-
-        <!-- Ads are requested only when something is on screen to show them in. -->
+            android:name="com.startapp.sdk.APPLICATION_ID"
+            android:value="${startIoAppId}" />
+        <!-- Start.io's own "return ads"; DDM shows its own app-open ad with its own rules instead. -->
         <meta-data
-            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
-            android:value="true" />
+            android:name="com.startapp.sdk.RETURN_ADS_ENABLED"
+            android:value="false" />
 
         <!-- Not exported: the launcher opens it through the alias below; other apps can't send it commands. -->
         <activity

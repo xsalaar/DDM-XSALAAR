@@ -21,9 +21,9 @@ class DdmApp : Application(), ImageLoaderFactory {
         Notifications.createChannels(this)
         DownloadEngine.init(this, settings)
         ReviewPrompt.onAppStart(this)
-        // Ads: installed here, asked for consent before anything loads. Swapping networks is this
-        // one line - everything else goes through the AdNetwork interface.
-        com.dedseec.ddm.ads.Ads.install(com.dedseec.ddm.ads.AdMobNetwork(), this)
+        // Ads: Start.io, behind the AdNetwork interface. Swapping networks is this one line - everything
+        // else goes through ads.Ads. The App ID lives in app/build.gradle.kts (startIoAppId).
+        com.dedseec.ddm.ads.StartIoNetwork.install(this)
         com.dedseec.ddm.ads.AdMoments.install(this)
         // Site rules keep themselves current in the background; see SiteRules.
         com.dedseec.ddm.engine.SiteRules.onAppStart(this)

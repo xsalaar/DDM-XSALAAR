@@ -368,6 +368,9 @@ fun BrowserCatchSection(vm: AppViewModel) {
             if (!on) {
                 vm.updateSettings { it.copy(catchBrowserDownloads = false) }
                 com.dedseec.ddm.service.BrowserCatch.stop(ctx)
+            } else if (Build.VERSION.SDK_INT < 29) {
+                // Android 9 has no shared Downloads list to watch; the service would just stop.
+                vm.say("Needs Android 10 or newer. On this phone use Share › DDM or DDM's own browser.")
             } else if (com.dedseec.ddm.service.BrowserCatch.hasAccess(ctx)) {
                 vm.updateSettings { it.copy(catchBrowserDownloads = true) }
                 com.dedseec.ddm.service.BrowserCatch.start(ctx)

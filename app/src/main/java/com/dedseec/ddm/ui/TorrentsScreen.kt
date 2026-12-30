@@ -64,6 +64,7 @@ import com.dedseec.ddm.ui.theme.Sky
 import com.dedseec.ddm.ui.theme.TextHi
 import com.dedseec.ddm.ui.theme.TextLo
 import com.dedseec.ddm.ui.theme.TextMid
+import androidx.compose.foundation.lazy.itemsIndexed
 
 @Composable
 fun TorrentsScreen(vm: AppViewModel) {
@@ -112,8 +113,9 @@ fun TorrentsScreen(vm: AppViewModel) {
                 }
             }
         }
-        items(torrents, key = { it.id }) { t ->
+        itemsIndexed(torrents, key = { _, t -> t.id }) { index, t ->
             Box(Modifier.padding(bottom = 10.dp)) { TaskRow(t, vm, onClick = { detailId = t.id }) }
+            if (com.dedseec.ddm.ads.nativeAdAt(index, torrents.size)) com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.TORRENTS_NATIVE)
         }
         item { Spacer(Modifier.height(24.dp)) }
     }

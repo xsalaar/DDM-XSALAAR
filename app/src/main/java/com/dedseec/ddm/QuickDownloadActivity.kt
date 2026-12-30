@@ -45,6 +45,8 @@ class QuickDownloadActivity : ComponentActivity() {
             return
         }
 
+        // A browser download caught by DDM: the popup is on screen, so its backup notification can go.
+        com.dedseec.ddm.service.BrowserCatch.onPopupShown(this, intent)
         if (savedInstanceState == null) com.dedseec.ddm.service.Sounds.play(this, com.dedseec.ddm.service.Sounds.Event.POPUP)
         setContent {
             DdmTheme {

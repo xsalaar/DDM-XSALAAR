@@ -26,11 +26,60 @@ enum class Slot {
     /** Full screen, when a batch of downloads all finish. Capped harder than the single one. */
     AFTER_BATCH,
 
+    /** Full screen, as a finished file is opened. A natural gap: the file takes a moment anyway. */
+    OPEN_FILE,
+
+    /** Full screen, before the built-in player starts. Same idea, and people expect a wait here. */
+    PLAY_VIDEO,
+
+    /** Full screen, when a tool finishes converting or compressing. The task is over, nothing is lost. */
+    TOOL_FINISHED,
+
+    /** A card in the torrents list, like LIST_NATIVE. */
+    TORRENTS_NATIVE,
+
+    /** A strip under the status-saver grid. */
+    STATUS_BANNER,
+
     /** Full screen on returning to the app, if it has been away a while. */
     APP_OPEN,
 
     /** Watched by choice, in exchange for something. Never shown unprompted. */
     REWARDED,
+
+    // ---- added with Start.io: more places, more moments ----
+
+    /** Strip on the Home tab. */
+    HOME_BANNER,
+
+    /** A 300x250 card part-way down the Home feed. */
+    FEED_MREC,
+
+    /** Strip under the built-in browser's page. */
+    BROWSER_BANNER,
+
+    /** Strip on Settings, About, Stats, Security and Duplicates. */
+    PAGE_BANNER,
+
+    /** Strip at the top of the download popup, away from its buttons. */
+    POPUP_BANNER,
+
+    /** Full screen, a moment after a download was started (never over the popup itself). */
+    DOWNLOAD_STARTED,
+
+    /** Full screen, now and then when switching tabs or opening a page. */
+    NAVIGATION;
+
+    /** Shown over the whole screen (as opposed to sitting in the layout). */
+    val fullScreen: Boolean
+        get() = this in FULL_SCREEN
+
+    private companion object {
+        val FULL_SCREEN = setOf(
+            AFTER_DOWNLOAD, AFTER_BATCH, OPEN_FILE, PLAY_VIDEO, TOOL_FINISHED, APP_OPEN, REWARDED,
+            DOWNLOAD_STARTED, NAVIGATION,
+        )
+    }
 }
 
 /** What the user gets for watching a rewarded ad. */
@@ -105,19 +154,32 @@ object Ads {
     private var fullScreensThisSession = 0
     private var startedAt = 0L
 
+    // ================================================================================================
+    // AD FREQUENCY - every limit in one place. Tuned for earnings: lower numbers = more ads.
+    // Going much lower than this mostly buys uninstalls and "accidental click" strikes from the network.
+    // ================================================================================================
+
     /** How often each full-screen slot may appear, at the very most. */
     private fun gapMs(slot: Slot): Long = when (slot) {
-        Slot.AFTER_DOWNLOAD -> 3 * 60_000L
-        Slot.AFTER_BATCH -> 10 * 60_000L
-        Slot.APP_OPEN -> 30 * 60_000L
-        else -> 0L
+        Slot.AFTER_DOWNLOAD -> 60_000L
+        Slot.AFTER_BATCH -> 2 * 60_000L
+        Slot.OPEN_FILE -> 90_000L
+        Slot.PLAY_VIDEO -> 90_000L
+        Slot.TOOL_FINISHED -> 90_000L
+        Slot.APP_OPEN -> 3 * 60_000L
+        Slot.DOWNLOAD_STARTED -> 2 * 60_000L
+        Slot.NAVIGATION -> 3 * 60_000L
+        else -> 0L          // inline slots have no timing rules
     }
 
     /** Nothing full-screen beyond this in one run of the app, however long it lasts. */
-    private const val MAX_FULL_SCREEN_PER_SESSION = 6
+    private const val MAX_FULL_SCREEN_PER_SESSION = 25
 
-    /** Nothing at all for the first stretch after opening: a first impression shouldn't be an ad. */
-    private const val GRACE_AFTER_START_MS = 45_000L
+    /** Nothing full-screen for the first stretch after opening: a first impression shouldn't be an ad. */
+    private const val GRACE_AFTER_START_MS = 20_000L
+
+    /** Minimum time between any two full-screen ads, whatever their slots. */
+    private const val MIN_BETWEEN_FULL_SCREEN_MS = 30_000L
 
     fun install(n: AdNetwork, ctx: Context) {
         network = n
@@ -156,7 +218,7 @@ object Ads {
         // One full-screen ad holds off every other full-screen slot for a minute, so finishing two
         // downloads at once can't produce two in a row.
         val lastAny = lastShown.values.maxOrNull() ?: 0L
-        if (now - lastAny < 60_000L) return false
+        if (now - lastAny < MIN_BETWEEN_FULL_SCREEN_MS) return false
         return now - last >= gap
     }
 

@@ -54,6 +54,8 @@ import java.util.concurrent.ConcurrentHashMap
 object BrowserCatch {
     /** Marks a popup opened by the catcher. Only a random token: other apps can't make DDM touch a download. */
     const val EXTRA_TOKEN = "com.dedseec.ddm.CATCH_TOKEN"
+    /** The backup notification posted with a caught download; the popup cancels it once it is on screen. */
+    const val EXTRA_NOTIF_ID = "com.dedseec.ddm.CATCH_NOTIF"
     const val CH_CATCH = "catch"
     const val ID_SERVICE = 1005
 
@@ -101,6 +103,12 @@ object BrowserCatch {
     }
 
     /** The popup's Download button was tapped for a caught browser download. */
+    /** The popup really opened: drop the backup notification for the same download. */
+    fun onPopupShown(ctx: Context, intent: Intent?) {
+        val id = intent?.getIntExtra(EXTRA_NOTIF_ID, 0) ?: 0
+        if (id != 0) runCatching { NotificationManagerCompat.from(ctx).cancel(id) }
+    }
+
     fun onPopupDownload(intent: Intent?) {
         val token = intent?.getStringExtra(EXTRA_TOKEN) ?: return
         caught[token]?.acceptedAt = System.currentTimeMillis()
@@ -118,7 +126,10 @@ object BrowserCatch {
 class BrowserCatchService : Service() {
     private lateinit var thread: HandlerThread
     private lateinit var handler: Handler
+    /** Rows that have been decided (caught or ignored for good). */
     private val seen = HashSet<Long>()
+    /** Rows still in progress that had no link yet, with when they were first seen: retried for a while. */
+    private val waiting = HashMap<Long, Long>()
     private var primed = false
     private var scanQueued = false
 
@@ -173,7 +184,7 @@ class BrowserCatchService : Service() {
         override fun run() {
             scan()
             followUp()
-            handler.postDelayed(this, 2000)
+            handler.postDelayed(this, 1500)
         }
     }
 
@@ -196,6 +207,7 @@ class BrowserCatchService : Service() {
             MediaStore.Downloads.OWNER_PACKAGE_NAME,
             MediaStore.Downloads.IS_PENDING,
             MediaStore.Downloads.RELATIVE_PATH,
+            MediaStore.MediaColumns.DATE_ADDED,
         )
         return runCatching {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -220,36 +232,54 @@ class BrowserCatchService : Service() {
         val c = query() ?: return
         c.use {
             var rows = 0
+            val nowSec = System.currentTimeMillis() / 1000
             while (it.moveToNext() && rows < 40) {
                 rows++
                 val id = it.getLong(0)
-                if (!seen.add(id)) continue
-                if (!primed) continue
-                val url = it.getString(1) ?: continue
+                if (id in seen) continue
+                if (!primed) { seen += id; continue } // already there when the catcher started
+                val url = it.getString(1)
                 val name = it.getString(2) ?: ""
                 val owner = it.getString(3) ?: ""
                 val pending = it.getInt(4) == 1
                 val path = it.getString(5) ?: ""
-                if (owner == packageName || path.startsWith("Download/DDM", true)) continue
-                // Only downloads still in progress: a finished one is already on the phone.
-                if (!pending) continue
+                val addedSec = runCatching { it.getLong(6) }.getOrDefault(0L)
+                if (owner == packageName || path.startsWith("Download/DDM", true)) { seen += id; continue }
+                if (url.isNullOrBlank()) {
+                    // Browsers often create the entry first and fill in its link a moment later. Marking it
+                    // seen now (as before) lost those downloads for good - retry for up to a minute instead.
+                    val first = waiting.getOrPut(id) { System.currentTimeMillis() }
+                    if (!pending || System.currentTimeMillis() - first > 60_000L) { seen += id; waiting -= id }
+                    continue
+                }
+                waiting -= id
+                seen += id
                 if (!(url.startsWith("https://", true) || url.startsWith("http://", true)) || url.length > 8192) continue
+                // In progress: the normal case. Already finished but only just added: a small file that beat
+                // the scan, or a phone that hides other apps' unfinished entries until they're done - still
+                // offered, so DDM visibly catches it (its finished copy is never removed).
+                val recent = addedSec > 0 && (nowSec - addedSec) in 0L..20L
+                if (!pending && !recent) continue
                 caught(id, url, name)
             }
         }
+        if (waiting.size > 200) waiting.clear()
         primed = true
     }
 
     @SuppressLint("MissingPermission")
     private fun caught(rowId: Long, url: String, name: String) {
         val token = BrowserCatch.remember(rowId, url)
+        val notifId = 9100 + (rowId % 800).toInt()
         val popup = Intent(this, QuickDownloadActivity::class.java)
             .putExtra(MainActivity.EXTRA_LINK, url)
             .putExtra(BrowserCatch.EXTRA_TOKEN, token)
+            .putExtra(BrowserCatch.EXTRA_NOTIF_ID, notifId)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // With "Display over other apps", the popup opens right over the browser; otherwise a notification asks.
-        val opened = Settings.canDrawOverlays(this) && runCatching { startActivity(popup) }.isSuccess
-        if (opened) return
+        // With "Display over other apps", the popup opens right over the browser. Some phones (MIUI,
+        // ColorOS, Funtouch…) block it silently on top of that - startActivity "succeeds" and nothing
+        // appears - so the notification is always posted as well, and the popup cancels it when it shows.
+        if (Settings.canDrawOverlays(this)) runCatching { startActivity(popup) }
         if (!Notifications.canPost(this)) return
         val pi = PendingIntent.getActivity(
             this, (rowId and 0x7fffffff).toInt(), popup,
@@ -266,7 +296,7 @@ class BrowserCatchService : Service() {
             .setAutoCancel(true)
             .setTimeoutAfter(10 * 60_000L)
             .build()
-        runCatching { NotificationManagerCompat.from(this).notify(9100 + (rowId % 800).toInt(), n) }
+        runCatching { NotificationManagerCompat.from(this).notify(notifId, n) }
     }
 
     /**

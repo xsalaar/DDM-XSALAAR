@@ -117,22 +117,31 @@ object AppUpdater {
         val tag = o.optString("tag_name").removePrefix("v").trim()
         if (tag.isEmpty()) return null
         val assets = o.optJSONArray("assets") ?: return null
-        var url: String? = null
-        var size = 0L
-        // The universal APK installs on any phone; per-ABI builds are for people who pick manually.
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            val n = a.optString("name").lowercase()
-            if (n.endsWith(".apk") && (n.contains("universal") || url == null)) {
-                url = a.optString("browser_download_url")
-                size = a.optLong("size")
-            }
+        // Checksums sit at the end of the release text, after the notes: search all of it (capped for
+        // safety), but keep only the start for showing in the update sheet.
+        val body = o.optString("body").take(60_000)
+        val notes = body.take(4000)
+
+        // The checksum of a file, as published in the release text: "<64 hex>  <name>.apk".
+        fun shaFor(name: String): String? =
+            Regex("""\b([a-fA-F0-9]{64})\s+\*?""" + Regex.escape(name)).find(body)?.groupValues?.get(1)
+
+        data class Asset(val name: String, val url: String, val size: Long)
+        val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
+            .map { Asset(it.optString("name"), it.optString("browser_download_url"), it.optLong("size")) }
+            .filter { it.name.lowercase().endsWith(".apk") }
+
+        // The APK built for this phone's processor is a fraction of the universal one (which carries all
+        // of them), so updates download far less. Used only when its own checksum is published; otherwise
+        // the universal APK, as before.
+        val abis = android.os.Build.SUPPORTED_ABIS.toList()
+        val matched = abis.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { it.name.lowercase().contains(abi.lowercase()) }?.takeIf { shaFor(it.name) != null }
         }
-        val notes = o.optString("body").take(4000)
-        // The checksum is published in the release text as "<64 hex>  <name>.apk".
-        val sha = Regex("""\b([a-fA-F0-9]{64})\b""").find(notes)?.groupValues?.get(1)
-        if (url == null) return null
-        Release(tag, notes, url, sha, size)
+        val universal = apks.firstOrNull { it.name.lowercase().contains("universal") }
+        val pick = matched ?: universal ?: apks.firstOrNull() ?: return null
+        val sha = shaFor(pick.name) ?: Regex("""\b([a-fA-F0-9]{64})\b""").find(body)?.groupValues?.get(1)
+        Release(tag, notes, pick.url, sha, pick.size)
     }.getOrNull()
 
     private fun currentVersion(ctx: Context): String =

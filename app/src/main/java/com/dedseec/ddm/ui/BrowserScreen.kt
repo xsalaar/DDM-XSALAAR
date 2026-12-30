@@ -7,6 +7,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,11 +60,15 @@ import com.dedseec.ddm.ui.theme.Lime
 import com.dedseec.ddm.ui.theme.Line
 import com.dedseec.ddm.ui.theme.LineHi
 import com.dedseec.ddm.ui.theme.TextHi
+import com.dedseec.ddm.ui.theme.TextLo
 import com.dedseec.ddm.ui.theme.TextMid
 import java.net.URLEncoder
 
-// The page the browser opens on, and where Home goes back to.
-private const val HOME_URL = "https://dedseec.com"
+// The browser opens on an empty page (no default site), and Home goes back to it.
+private const val BLANK_URL = "about:blank"
+
+/** What the address bar shows for a URL: nothing for the empty page. */
+private fun shown(url: String?): String = if (url.isNullOrBlank() || url == BLANK_URL) "" else url
 
 // Typed text that isn't an address is still searched, and that stays with a search engine rather
 // than the home page.
@@ -72,12 +83,27 @@ private fun normalize(input: String): String {
     }
 }
 
+/** True when there is a real page behind this one (the empty start page doesn't count). */
+private fun canGoBackToPage(view: WebView?): Boolean {
+    if (view == null || !view.canGoBack()) return false
+    val list = view.copyBackForwardList()
+    val prev = list.getItemAtIndex(list.currentIndex - 1) ?: return false
+    return shown(prev.url).isNotEmpty()
+}
+
 /** Built-in browser. Every file download on a page is caught by DDM automatically. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun BrowserScreen(vm: AppViewModel) {
-    var address by rememberSaveable { mutableStateOf(HOME_URL) }
-    var current by rememberSaveable { mutableStateOf(HOME_URL) }
+    // The page the browser is on; empty until the user opens something.
+    var current by rememberSaveable { mutableStateOf("") }
+    // TextFieldValue (not a plain String) so the whole address can be selected when it is tapped.
+    var address by remember { mutableStateOf(TextFieldValue(shown(current))) }
+    var addressFocused by remember { mutableStateOf(false) }
+    // Set when the field gains focus: the tap that focused it also moves the cursor, so the next
+    // selection-only change is turned into "select everything" instead.
+    var selectAllPending by remember { mutableStateOf(false) }
+    val addressFocus = remember { FocusRequester() }
     var progress by remember { mutableIntStateOf(0) }
     var canBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -86,6 +112,18 @@ fun BrowserScreen(vm: AppViewModel) {
     val focus = LocalFocusManager.current
 
     BackHandler(enabled = canBack) { webView?.goBack() }
+
+    /** Puts a page's address in the bar, unless the user is busy typing there. */
+    fun showAddress(url: String?) {
+        if (addressFocused) return
+        val t = shown(url)
+        address = TextFieldValue(t, TextRange(t.length))
+    }
+
+    // Nothing open yet: put the cursor in the address bar so the user can type straight away.
+    LaunchedEffect(Unit) {
+        if (current.isBlank()) runCatching { addressFocus.requestFocus() }
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -102,15 +140,44 @@ fun BrowserScreen(vm: AppViewModel) {
             }
             OutlinedTextField(
                 value = address,
-                onValueChange = { address = it },
+                onValueChange = { v ->
+                    address = if (selectAllPending && v.text == address.text) {
+                        // The tap that focused the field: select the whole address so typing replaces it.
+                        selectAllPending = false
+                        v.copy(selection = TextRange(0, v.text.length))
+                    } else {
+                        if (v.text != address.text) selectAllPending = false
+                        v
+                    }
+                },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                placeholder = { Text("Search or type an address", color = TextLo, fontSize = 14.sp) },
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(addressFocus)
+                    .onFocusChanged { f ->
+                        if (f.isFocused && !addressFocused) {
+                            selectAllPending = true
+                            address = address.copy(selection = TextRange(0, address.text.length))
+                        }
+                        if (!f.isFocused && addressFocused) {
+                            selectAllPending = false
+                            // Leaving the field without going anywhere: show the real address again.
+                            val t = shown(current)
+                            address = TextFieldValue(t, TextRange(t.length))
+                        }
+                        addressFocused = f.isFocused
+                    },
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = TextHi),
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = {
+                    val typed = address.text
+                    if (typed.isBlank()) return@KeyboardActions
+                    val target = normalize(typed)
+                    current = target
                     focus.clearFocus()
-                    webView?.loadUrl(normalize(address))
+                    webView?.loadUrl(target)
                 }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Lime, unfocusedBorderColor = Line,
@@ -118,7 +185,18 @@ fun BrowserScreen(vm: AppViewModel) {
                 ),
             )
             IconButton(onClick = { webView?.reload() }) { Icon(Icons.Rounded.Refresh, "Reload", tint = TextMid) }
-            IconButton(onClick = { webView?.loadUrl(HOME_URL) }) { Icon(Icons.Rounded.Home, "Home page", tint = TextMid) }
+            IconButton(onClick = {
+                // Home = the empty page: nothing loaded, address cleared, ready to type.
+                webView?.stopLoading()
+                webView?.loadUrl(BLANK_URL)
+                webView?.clearHistory()
+                vm.browserStreams.clear()
+                current = ""
+                pageTitle = null
+                canBack = false
+                address = TextFieldValue("")
+                runCatching { addressFocus.requestFocus() }
+            }) { Icon(Icons.Rounded.Home, "Home page", tint = TextMid) }
         }
         Box(Modifier.fillMaxWidth().height(3.dp)) {
             if (progress in 1..99) {
@@ -162,22 +240,22 @@ fun BrowserScreen(vm: AppViewModel) {
                             }
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                                if (url != null) {
+                                if (url != null && url != BLANK_URL) {
                                     if (url.substringBefore('#') != current.substringBefore('#')) vm.browserStreams.clear()
                                     current = url
-                                    address = url
+                                    showAddress(url)
                                     pageTitle = null
                                 }
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
-                                if (url != null) {
+                                if (url != null && url != BLANK_URL) {
                                     // Single-page sites change the address without reloading: start fresh for the new video.
                                     if (!isReload && url.substringBefore('#') != current.substringBefore('#')) vm.browserStreams.clear()
                                     current = url
-                                    address = url
+                                    showAddress(url)
                                 }
-                                canBack = view?.canGoBack() == true
+                                canBack = canGoBackToPage(view)
                             }
                         }
                         webChromeClient = object : WebChromeClient() {
@@ -192,11 +270,21 @@ fun BrowserScreen(vm: AppViewModel) {
                         setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
                             vm.addBrowserDownload(url, userAgent, contentDisposition, mimetype, current)
                         }
-                        loadUrl(current)
+                        // Empty start: no default site. A page the user had open (after rotation) is restored.
+                        loadUrl(current.ifBlank { BLANK_URL })
                         webView = this
                     }
                 },
             )
+            if (current.isBlank()) {
+                // Covers the empty WebView so the start page matches the app instead of a white sheet.
+                Box(Modifier.fillMaxSize().background(Bg), contentAlignment = Alignment.Center) {
+                    Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("Type an address or search above", color = TextMid, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Downloads on any page are caught by DDM", color = TextLo, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
             ExtendedFloatingActionButton(
                 onClick = { vm.grabFromBrowser(current, pageTitle, webView?.settings?.userAgentString) },
                 containerColor = Lime,

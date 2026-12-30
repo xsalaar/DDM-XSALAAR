@@ -93,6 +93,10 @@ fun SettingsScreen(
 
             BoosterSection(vm)
             BrowserCatchSection(vm)
+            Spacer(Modifier.height(16.dp))
+            WindowsPromoCard()
+            Spacer(Modifier.height(10.dp))
+            com.dedseec.ddm.ads.SupportWithAdButton()
 
             SectionTitle("Connections & queue")
             DCard {

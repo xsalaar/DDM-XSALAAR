@@ -207,8 +207,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: com.dedseec.ddm.engine.ExtractException) {
+                com.dedseec.ddm.engine.SiteRules.onExtractFailed(ddm)
                 if (_sheet.value is Sheet.Loading) _sheet.value = Sheet.Error(url, e.message ?: "No video found", e.canTryAsFile && type == Links.Type.WEB)
             } catch (e: Throwable) {
+                com.dedseec.ddm.engine.SiteRules.onExtractFailed(ddm)
                 if (_sheet.value is Sheet.Loading) {
                     _sheet.value = Sheet.Error(url, friendly(e), type == Links.Type.WEB)
                 }

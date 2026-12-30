@@ -28,12 +28,28 @@ object SiteRules {
     private const val KEY_ENGINE_AT = "engine_checked_at"
     private const val KEY_RULES_AT = "rules_checked_at"
     private const val KEY_ENGINE_VER = "engine_version"
+    private const val KEY_ENGINE_OK_AT = "engine_ok_at"
 
     private val ENGINE_EVERY = TimeUnit.DAYS.toMillis(1)
     private val RULES_EVERY = TimeUnit.HOURS.toMillis(6)
 
-    /** Left alone for this long after a fresh install, so a first run is never slowed by it. */
-    private val SETTLE = TimeUnit.MINUTES.toMillis(2)
+    /** Left alone for this long after start, so a first run is never slowed by it. */
+    private val SETTLE = TimeUnit.SECONDS.toMillis(45)
+
+    /** DDM often stays alive for days (downloads, the catcher, the bubble): look again this often. */
+    private val LOOK_EVERY = TimeUnit.HOURS.toMillis(1)
+
+    /** A failed update is retried after this, not a whole day later. */
+    private val RETRY_AFTER_FAIL = TimeUnit.HOURS.toMillis(6)
+
+    /** Past this age the engine is updated even on mobile data: an old engine breaks sites. */
+    private val TOO_OLD = TimeUnit.DAYS.toMillis(3)
+
+    /** When a site fails to read and the engine is older than this, it is updated straight away. */
+    private val STALE_ON_FAILURE = TimeUnit.HOURS.toMillis(6)
+
+    @Volatile
+    private var looping = false
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -44,11 +60,29 @@ object SiteRules {
     /** Called once from DdmApp. Everything after this looks after itself. */
     fun onAppStart(ctx: Context) {
         val app = ctx.applicationContext
+        if (looping) return
+        looping = true
         scope.launch {
             kotlinx.coroutines.delay(SETTLE)
-            runCatching { refresh(app, force = false) }
-            runCatching { updateEngineIfDue(app, force = false) }
+            // Not just once per launch: the process can live for days, so keep checking quietly.
+            while (true) {
+                runCatching { refresh(app, force = false) }
+                runCatching { updateEngineIfDue(app, force = false) }
+                kotlinx.coroutines.delay(LOOK_EVERY)
+            }
         }
+    }
+
+    /**
+     * A site just failed to read. The usual cause is a site change that a newer engine already
+     * handles, so if the engine hasn't been updated recently, update it now (any connection, it's
+     * small) so the next try works. Silent, like everything else here.
+     */
+    fun onExtractFailed(ctx: Context) {
+        val app = ctx.applicationContext
+        val p = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (System.currentTimeMillis() - p.getLong(KEY_ENGINE_OK_AT, 0L) < STALE_ON_FAILURE) return
+        scope.launch { runCatching { updateEngineIfDue(app, force = true) } }
     }
 
     /**
@@ -59,15 +93,25 @@ object SiteRules {
      */
     suspend fun updateEngineIfDue(ctx: Context, force: Boolean): String = withContext(Dispatchers.IO) {
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val since = System.currentTimeMillis() - p.getLong(KEY_ENGINE_AT, 0L)
-        if (!force && since < ENGINE_EVERY) return@withContext "Checked recently"
-        if (!force && Net.isMetered(ctx)) return@withContext "Waiting for Wi-Fi"
+        val now = System.currentTimeMillis()
+        val since = now - p.getLong(KEY_ENGINE_AT, 0L)
+        val sinceOk = now - p.getLong(KEY_ENGINE_OK_AT, 0L)
+        val lastFailed = p.getLong(KEY_ENGINE_OK_AT, 0L) < p.getLong(KEY_ENGINE_AT, 0L)
+        val due = since >= ENGINE_EVERY || (lastFailed && since >= RETRY_AFTER_FAIL)
+        if (!force && !due) return@withContext "Checked recently"
+        // Wi-Fi preferred, but an engine left days out of date breaks sites, so then mobile data is fine too.
+        if (!force && Net.isMetered(ctx) && sinceOk < TOO_OLD) return@withContext "Waiting for Wi-Fi"
         if (!Net.isOnline(ctx)) return@withContext "Offline"
 
+        var ok = true
         val result = runCatching { MediaEngine.updateEngine(ctx) }
-            .getOrElse { e -> "Couldn't update: " + (e.message ?: e.javaClass.simpleName) }
-        // The clock is set even when it failed, so a site that is down can't turn into a retry loop.
-        p.edit().putLong(KEY_ENGINE_AT, System.currentTimeMillis()).apply()
+            .getOrElse { e -> ok = false; "Couldn't update: " + (e.message ?: e.javaClass.simpleName) }
+        // The clock is set even when it failed, so a site that is down can't turn into a retry loop
+        // (a failure is retried after RETRY_AFTER_FAIL rather than a whole day later).
+        p.edit().apply {
+            putLong(KEY_ENGINE_AT, System.currentTimeMillis())
+            if (ok) putLong(KEY_ENGINE_OK_AT, System.currentTimeMillis())
+        }.apply()
         lastResult = result
         result
     }

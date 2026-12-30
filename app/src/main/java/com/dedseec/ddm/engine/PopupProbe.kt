@@ -136,6 +136,7 @@ object PopupProbe {
         } catch (e: CancellationException) {
             throw e
         } catch (e: ExtractException) {
+            SiteRules.onExtractFailed(DownloadEngine.appContext)
             PopupInfo(url, type, Links.host(url), error = e.message?.take(300), asFile = e.canTryAsFile)
         } catch (e: Exception) {
             PopupInfo(

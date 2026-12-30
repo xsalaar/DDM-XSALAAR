@@ -1,5 +1,37 @@
 # DDM for Android 3.6.0 — what changed, and what you must do before building
 
+## Latest pass (Dec 30, 2026) — compiled and built with assembleDebug
+
+- **AdMob removed completely**: `AdMobNetwork.kt`, `AdConsent.kt` (UMP), both Gradle dependencies and both
+  manifest `meta-data` entries are gone. The network-neutral layer (`ads/Ads.kt`, `AdSlots.kt`, `AdMoments.kt`,
+  `AdThen.kt`) stays, with **no network installed**, so every ad call is a silent no-op and every screen
+  looks as it did without ads. A new network = one class implementing `AdNetwork` + one line in `DdmApp`.
+  **The "Two things to change before a release build" section below no longer applies.**
+- **X-ray** (`engine/XRay.kt`, `ui/XRayPanel.kt`): in the download popup, look inside ZIP/APK/DOCX…, 7z, RAR 4/5,
+  TAR (+gz/xz/bz2), ISO, torrents, magnets and Windows setups before downloading. Only the table of contents
+  is fetched with HTTP range requests. Warns about runnable/disguised files, zip bombs, path tricks, encryption
+  and free space.
+- **Browser**: no default page (was dedseec.com), Home = empty page; tapping the address selects all of it.
+- **Browser download catcher**: rows whose link arrived a moment after the entry are no longer lost; the
+  backup notification is always posted (MIUI/ColorOS silently block background popups); very recent finished
+  entries are offered too; Android 9 says why it can't be turned on.
+- **Searching for video formats**: screen kept on and dimmed after 8 s; when formats arrive while the user is
+  in another app, DDM comes back to the front (with a notification as backup). New permission: `REORDER_TASKS`.
+- **Engine auto-update**: re-checks hourly while running, retries failures after 6 h, uses mobile data once
+  the engine is 3+ days old, and updates straight away after a site fails to read.
+- **Try DDM for Windows** card on About and Settings → https://github.com/officialdedsec/ddm
+
+- **Start.io ads** (`ads/StartIoNetwork.kt`, SDK `com.startapp:inapp-sdk:5.3.0`). App ID `211727427` is set once
+  in `app/build.gradle.kts` (`startIoAppId`), used by the manifest and the code. Debug builds request **test ads**;
+  release builds serve real ones. Placements: a banner pinned under every screen (except the privacy policy),
+  300x250 cards in the Files, Torrents, Home and Status feeds, a banner at the top of the download popup,
+  interstitials after a download starts / finishes / a batch / a tool finishes / opening a file / playing a
+  video / navigating / returning after 3+ min, and an opt-in rewarded "support DDM" button (Home, Settings,
+  About). **Every frequency limit is in one block at the top of `Ads.gapMs` in `ads/Ads.kt`.**
+  Privacy policy, About and the welcome dialog now disclose the ads.
+
+---
+
 Everything below is written but **not compiled**: this machine has no Android SDK, and Google's Maven,
 Maven Central and the Gradle distribution host are all unreachable from it. Open the project in Android
 Studio, build, and send me whatever it says — type errors and missing imports are the likely ones, and

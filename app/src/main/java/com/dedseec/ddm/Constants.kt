@@ -10,5 +10,7 @@ object Constants {
     const val CONTACT_URL = "$SITE_URL/contact"
     /** Where "Rate DDM" sends people. Change to the Play Store link if you publish there later. */
     const val REVIEW_URL = "$SITE_URL/ddm#review"
-    const val PRIVACY_UPDATED = "October 16, 2026 (v3.2)"
+    /** DDM for Windows: offered on the About and Settings screens. */
+    const val WINDOWS_URL = "https://github.com/officialdedsec/ddm"
+    const val PRIVACY_UPDATED = "December 30, 2026 (v3.6, ads by Start.io)"
 }

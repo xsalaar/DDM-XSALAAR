@@ -95,6 +95,8 @@ fun DownloadPopupCard(
             Text("DDM · Download", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             if (onOpenApp != null) TextButton(onClick = onOpenApp) { Text("Open DDM", color = TextMid, fontSize = 12.sp) }
         }
+        // Banner at the top of the popup, well away from the Download / Cancel buttons at the bottom.
+        com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.POPUP_BANNER, labelled = false)
         when {
             urls.isEmpty() -> {
                 Text("No link found", color = TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(vertical = 12.dp))
@@ -124,8 +126,9 @@ private fun BatchPart(urls: List<String>, onDone: (String) -> Unit, onCancel: ()
         OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp)) {
             Text("Cancel", color = TextMid)
         }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         Button(
-            onClick = {
+            onClick = { com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) {
                 val q = DownloadEngine.settingsNow.defaultQuality
                 urls.forEach { url ->
                     when (Links.classify(url)) {
@@ -137,7 +140,7 @@ private fun BatchPart(urls: List<String>, onDone: (String) -> Unit, onCancel: ()
                     }
                 }
                 onDone("${urls.size} downloads added")
-            },
+            } },
             modifier = Modifier.weight(1f).height(50.dp), shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Bg),
         ) { Text("Download all", fontWeight = FontWeight.ExtraBold) }
@@ -151,6 +154,10 @@ private fun SinglePart(url: String, request: PopupRequest, onDone: (String) -> U
         info = PopupProbe.probe(url, request.headers, request.suggestedName)
     }
     val i = info
+    // Searching can take a while: keep the screen on (dimmed), and bring the popup back if the user
+    // wandered off before the formats arrived.
+    KeepScreenDimmedWhile(i == null)
+    ResurfaceWhenReady(loading = i == null, title = "DDM found the download options")
     if (i == null) {
         Row(Modifier.padding(vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(22.dp), color = Lime, strokeWidth = 2.5.dp)
@@ -270,6 +277,15 @@ private fun InfoForm(i: PopupInfo, request: PopupRequest, onDone: (String) -> Un
         if (s.linkCheck && !i.url.startsWith("magnet:", true)) {
             Spacer(Modifier.height(10.dp))
             LinkSafetyCard(report, checking)
+        }
+
+        // X-ray: see what's inside an archive, torrent or setup file before downloading it.
+        if (media == null && com.dedseec.ddm.engine.XRay.kindFor(i.name, i.mime, i.type) != null) {
+            Spacer(Modifier.height(10.dp))
+            XRayPanel(
+                url = i.url, name = i.name, mime = i.mime, type = i.type,
+                size = i.size, resumable = i.resumable, headers = request.headers,
+            )
         }
 
         if (media != null) {
@@ -399,9 +415,11 @@ private fun InfoForm(i: PopupInfo, request: PopupRequest, onDone: (String) -> Un
             OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp)) {
                 Text("Cancel", color = TextMid)
             }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             Button(
                 enabled = name.isNotBlank() && (media == null || option != null),
-                onClick = {
+                // The download starts first; a full-screen ad may follow a moment later (see AdThen).
+                onClick = { com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) {
                     val opts = AddOptions(
                         name = Storage.sanitize(name).takeIf { name.isNotBlank() && name != i.name || media != null },
                         subdir = folder,
@@ -424,7 +442,7 @@ private fun InfoForm(i: PopupInfo, request: PopupRequest, onDone: (String) -> Un
                             StartMode.SCHEDULE -> "Scheduled"
                         }
                     )
-                },
+                } },
                 modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Bg),
             ) {

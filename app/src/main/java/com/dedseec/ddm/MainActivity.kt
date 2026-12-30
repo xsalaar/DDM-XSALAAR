@@ -41,10 +41,6 @@ class MainActivity : ComponentActivity() {
         }
         if (firstLaunch) handleIntent(intent)
 
-        // Ads stay switched off until this answers. Where consent isn't required by law it settles
-        // silently and ads begin; in the EU, the UK and some US states a form appears first.
-        com.dedseec.ddm.ads.AdConsent.resolve(this)
-
         // A new release on GitHub: offer it, and with the user's say-so download and install it.
         com.dedseec.ddm.engine.AppUpdater.checkOnStart(this)
 

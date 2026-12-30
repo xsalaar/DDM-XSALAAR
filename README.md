@@ -38,12 +38,14 @@
 
 **[⬇ Download the latest APK](https://github.com/officialdedsec/ddm-android/releases/latest)**
 
-| File | Who it's for |
-|---|---|
-| `DDM-universal.apk` | **Pick this if unsure.** Works on every phone. |
-| `DDM-arm64-v8a.apk` | Almost all phones from 2017 on. A third of the size. |
-| `DDM-armeabi-v7a.apk` | Older 32-bit phones. |
-| `DDM-x86_64.apk` | Emulators and a few Intel tablets. |
+| File | Who it's for | Size |
+|---|---|---|
+| `DDM-<version>-arm64-v8a.apk` | **Almost every phone from 2017 on. Pick this one.** | ~66 MB |
+| `DDM-<version>-armeabi-v7a.apk` | Older or budget 32-bit phones. | ~58 MB |
+| `DDM-<version>-x86_64.apk` | Chromebooks, Intel tablets, emulators. | ~69 MB |
+| `DDM-<version>-universal.apk` | Not sure? Works on every device, but much bigger. | ~174 MB |
+
+Most of the size is the video engine (FFmpeg and Python, which yt-dlp runs on), already compressed.
 
 Android will warn you about installing outside the Play Store — that is normal for any app distributed
 this way. Allow it for your browser or files app, then open the APK.
@@ -53,7 +55,10 @@ in DDM itself (Tools → Checksum); on a computer, `sha256sum DDM-universal.apk`
 the release says, don't install it.
 
 DDM updates itself from here: when a new release appears it offers it, and installs it once you tap
-Update. The downloaded APK is refused unless it is signed by the same key as the copy you're running.
+Update. It downloads only the APK for your phone's processor, and refuses it unless its SHA-256 matches
+the release and it is signed by the same key as the copy you're running.
+
+DDM is free and supported by ads (Start.io). Ads never see what you download.
 
 ## Screenshots
 
@@ -86,7 +91,7 @@ Update. The downloaded APK is refused unless it is signed by the same key as the
     <td align="center"><b>Files</b><br><sub>Filter by state and type</sub></td>
     <td align="center"><b>Security centre</b><br><sub>Check a link, scan a file, verify a checksum</sub></td>
     <td align="center"><b>Status saver</b><br><sub>WhatsApp and WA Business</sub></td>
-    <td align="center"><b>About</b><br><sub>No account, no tracking</sub></td>
+    <td align="center"><b>About</b><br><sub>No account, free, supported by ads</sub></td>
   </tr>
 </table>
 </details>
@@ -213,6 +218,8 @@ Update. The downloaded APK is refused unless it is signed by the same key as the
 - Videos keep their `.part` files and continue (`--continue`).
 - Optional: "Continue unfinished downloads on start" (Settings › Download conditions).
 
+**Also (v3.7)**: X-ray (look inside ZIP / APK / 7z / RAR / TAR / ISO / torrents / setup files before downloading), a browser that opens on an empty page with tap-to-select-all address bar, screen kept on (dimmed) while formats are searched, engine updates that look after themselves, "Try DDM for Windows".
+
 **Also**: splash screen, About page with dedseec.com, in-app privacy policy, "Rate DDM" prompt, phone + tablet layouts (side rail on wide screens).
 
 ## Build it yourself
@@ -235,11 +242,32 @@ export DDM_KEY_ALIAS=...
 export DDM_KEY_PASSWORD=...
 ```
 
-Never commit the keystore. The release workflow reads the same values from repository Secrets.
+Never commit the keystore. The build workflow reads the same values from repository Secrets, named:
 
-**Before publishing your own build**, replace the AdMob test ids — in `AndroidManifest.xml`
-(`com.google.android.gms.ads.APPLICATION_ID`) and in `ads/AdMobNetwork.kt` (`Units`). The ones in the
-tree are Google's test ids and serve test ads only.
+| Secret | What it is |
+|---|---|
+| `DDM_KEYSTORE_BASE64` | the keystore itself: `base64 -w0 keystore.jks` |
+| `DDM_KEYSTORE_PASSWORD` | |
+| `DDM_KEY_ALIAS` | |
+| `DDM_KEY_PASSWORD` | |
+
+Without them the workflow still builds, signing with the debug key — useful for testing, but those
+APKs cannot update an existing install, because Android requires the signature to match.
+
+A tag build **refuses to publish** without the release key, so a release can never go out signed with
+a throwaway key.
+
+**Ads.** DDM uses Start.io through `ads/StartIoNetwork.kt`. The App ID is set once, as `startIoAppId` in
+`app/build.gradle.kts`; a fork should put its own there. Debug builds request test ads. All frequency
+limits are in one block in `ads/Ads.kt`.
+
+## Releasing (maintainers)
+
+1. Bump `versionCode` and `versionName` in `app/build.gradle.kts`.
+2. Write `RELEASE-NOTES-<version>.md` (it becomes the release text).
+3. Commit, then run `.\release.ps1` (Windows PowerShell). It checks everything, pushes `main`, pushes the
+   tag `v<version>`, and GitHub Actions builds, signs and publishes the release with all APKs and
+   checksums. Nothing is uploaded by hand.
 
 ## Test checklist
 1. Direct file (e.g. a Linux ISO): watch connections in the notification, Stop, kill the app, Start → it resumes.

@@ -45,6 +45,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 
 /** A video stream seen on a page: HLS / DASH manifest or a direct video file. */
 data class Stream(
@@ -225,15 +227,6 @@ class StreamCollector {
             map[url] = Stream(url, k, h)
             _count.value = map.size
         }
-    }
-
-    /**
-     * Carries on looking after the picker gave up waiting, so the answer is ready in MediaEngine's
-     * cache the next time the same link is shared. Nothing is shown if it finishes; it is only
-     * groundwork.
-     */
-    fun prefetch(ctx: android.content.Context, url: String, headers: Map<String, String>) {
-        probeScope.launch { runCatching { extract(ctx, url, headers) } }
     }
 
     /** Addresses already asked about, so each is asked only once. */
@@ -841,6 +834,18 @@ object StreamProbe {
 object PageExtractor {
     private val _status = MutableStateFlow<String?>(null)
     val status: StateFlow<String?> = _status.asStateFlow()
+
+    /** Its own scope, so a prefetch outlives the screen that started it. */
+    private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Carries on looking after the picker gave up waiting, so the answer is ready in MediaEngine's
+     * cache the next time the same link is shared. Nothing is shown when it finishes; it is only
+     * groundwork, and a failure is ignored on purpose.
+     */
+    fun prefetch(ctx: Context, url: String, headers: Map<String, String> = emptyMap()) {
+        prefetchScope.launch { runCatching { extract(ctx, url, headers) } }
+    }
 
     fun setStatus(s: String?) {
         _status.value = s

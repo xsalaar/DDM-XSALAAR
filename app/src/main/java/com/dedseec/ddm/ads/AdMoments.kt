@@ -36,7 +36,7 @@ object AdMoments {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     /** Long enough away that coming back counts as opening the app again. */
-    private val AWAY_ENOUGH = TimeUnit.MINUTES.toMillis(20)
+    private val AWAY_ENOUGH = TimeUnit.MINUTES.toMillis(3)
 
     fun install(app: Application) {
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -64,6 +64,26 @@ object AdMoments {
             override fun onActivityDestroyed(activity: Activity) {}
         })
         watchFinished(app)
+        watchTools()
+    }
+
+    /**
+     * A tool finishing - a video compressed, an archive extracted - is a real pause: the work is
+     * done and the user is not mid-anything. Counted once per job, like downloads.
+     */
+    private var seenTools = HashSet<String>()
+
+    private fun watchTools() {
+        scope.launch {
+            com.dedseec.ddm.engine.Tools.jobs.collectLatest { all ->
+                val done = all.filter { it.state != com.dedseec.ddm.engine.ToolState.RUNNING }.map { it.id }.toSet()
+                val fresh = done - seenTools
+                seenTools = done.toHashSet()
+                if (fresh.isEmpty()) return@collectLatest
+                if (all.any { it.state == com.dedseec.ddm.engine.ToolState.RUNNING }) return@collectLatest
+                AdThen.now(Slot.TOOL_FINISHED)
+            }
+        }
     }
 
     /**

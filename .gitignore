@@ -31,3 +31,8 @@ keystore.properties
 # OS
 .DS_Store
 Thumbs.db
+
+# Kotlin compiler caches and locally built release folders (APKs go to GitHub Releases, not the repo)
+.kotlin/
+/app/release/
+/dist/

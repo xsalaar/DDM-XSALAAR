@@ -1,16 +1,37 @@
 name: Build DDM
 
+# Every push to main: builds release APKs and keeps them as a workflow artifact (for testing).
+# A version tag (v3.7.0): builds, signs with the release key, and publishes a GitHub Release with
+# the APKs, CHECKSUMS.txt and the notes from RELEASE-NOTES-<version>.md.
+#
+# The easy way to cut a release is the script in the repo root:   .\release.ps1
+#
+# Needs these repository Secrets (Settings > Secrets and variables > Actions):
+#   DDM_KEYSTORE_BASE64     the release keystore, base64-encoded
+#   DDM_KEYSTORE_PASSWORD
+#   DDM_KEY_ALIAS
+#   DDM_KEY_PASSWORD
+# A tag build refuses to publish without them: an APK signed with any other key can never update
+# an installed DDM, and that mistake can't be undone once people have installed it.
+
 on:
   push:
     branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
+    env:
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -19,9 +40,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
+      # android-actions/setup-android is deliberately not used: it tries to install the SDK's
+      # long-removed "tools" package and fails. The ubuntu-latest runner already has the Android
+      # SDK with ANDROID_HOME set, which is all the build needs.
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Check the version matches the tag
+        if: env.IS_TAG == 'true'
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          CODE_VER="$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)"
+          echo "Tag: $TAG   versionName: $CODE_VER"
+          if [ "$TAG" != "$CODE_VER" ]; then
+            echo "::error::Tag v$TAG does not match versionName \"$CODE_VER\" in app/build.gradle.kts. Bump the version first."
+            exit 1
+          fi
+          if [ ! -f "RELEASE-NOTES-$TAG.md" ]; then
+            echo "::error::RELEASE-NOTES-$TAG.md is missing. Write the release notes before tagging."
+            exit 1
+          fi
 
       - name: Set up signing key
         env:
@@ -31,8 +68,11 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/ddm-release.jks"
             echo "DDM_KEYSTORE=$RUNNER_TEMP/ddm-release.jks" >> "$GITHUB_ENV"
             echo "Release key found."
+          elif [ "$IS_TAG" = "true" ]; then
+            echo "::error::No DDM_KEYSTORE_BASE64 secret. Refusing to publish a release signed with a throwaway key (it could never update an installed DDM)."
+            exit 1
           else
-            echo "::warning::No DDM_KEYSTORE_BASE64 secret. Building with the debug key (fine for testing; use your own key for releases so updates install)."
+            echo "::warning::No DDM_KEYSTORE_BASE64 secret. Test build signed with the debug key."
           fi
 
       - name: Build release APKs
@@ -44,19 +84,66 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleRelease
 
-      - name: Collect outputs
+      - name: Name the APKs, checksums and release notes
         run: |
           mkdir -p out
-          find app/build/outputs/apk -name "*.apk" -exec cp {} out/ \;
-          ls -lh out
+          V="${GITHUB_REF_NAME#v}"
+          [ "$IS_TAG" = "true" ] || V="$(git rev-parse --short HEAD)"
+          for f in $(find app/build/outputs/apk/release -name '*.apk'); do
+            b="$(basename "$f")"
+            case "$b" in
+              *universal*)   n="DDM-$V-universal.apk" ;;
+              *arm64-v8a*)   n="DDM-$V-arm64-v8a.apk" ;;
+              *armeabi-v7a*) n="DDM-$V-armeabi-v7a.apk" ;;
+              *x86_64*)      n="DDM-$V-x86_64.apk" ;;
+              *)             n="DDM-$V-$b" ;;
+            esac
+            cp "$f" "out/$n"
+          done
+          cd out
+          # Universal first (older DDM versions take the first SHA-256 in the notes); every APK is
+          # listed, and current DDM picks the line for its own processor's APK.
+          sha256sum *universal*.apk > CHECKSUMS.txt
+          sha256sum *.apk | grep -v universal >> CHECKSUMS.txt
+          size() { du -m "$1" | cut -f1; }
+          NOTES="$GITHUB_WORKSPACE/RELEASE-NOTES-$V.md"
+          {
+            if [ -f "$NOTES" ]; then cat "$NOTES"; echo; echo "---"; echo; fi
+            echo "### Which file to download?"
+            echo
+            echo "| Your phone | File | Size |"
+            echo "|---|---|---|"
+            echo "| **Almost every phone from 2017 on** | \`DDM-$V-arm64-v8a.apk\` | $(size DDM-$V-arm64-v8a.apk) MB |"
+            echo "| Older or budget phones (32-bit) | \`DDM-$V-armeabi-v7a.apk\` | $(size DDM-$V-armeabi-v7a.apk) MB |"
+            echo "| Chromebooks, Intel tablets, emulators | \`DDM-$V-x86_64.apk\` | $(size DDM-$V-x86_64.apk) MB |"
+            echo "| Not sure? Works everywhere, but bigger | \`DDM-$V-universal.apk\` | $(size DDM-$V-universal.apk) MB |"
+            echo
+            echo "Already have DDM? It offers this update by itself and downloads only the file for your phone."
+            echo
+            echo "#### SHA-256"
+            echo
+            echo '```'
+            cat CHECKSUMS.txt
+            echo '```'
+          } > ../release-body.md
+          ls -lh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ddm-release
-          path: out/*
+          name: ddm-apks-${{ github.ref_name }}
+          path: |
+            out/*
+            release-body.md
 
       - name: Publish GitHub release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.IS_TAG == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          files: out/*.apk
+          name: DDM ${{ github.ref_name }}
+          body_path: release-body.md
+          files: |
+            out/*.apk
+            out/CHECKSUMS.txt
+          draft: false
+          prerelease: false
+          make_latest: true

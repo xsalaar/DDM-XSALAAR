@@ -150,7 +150,18 @@ fun DdmRoot(vm: AppViewModel) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 val inner = if (tab == Tab.BROWSER && page == Page.NONE) Modifier.fillMaxSize()
                 else Modifier.fillMaxHeight().widthIn(max = 840.dp).fillMaxWidth()
-                Box(inner) {
+                // One banner pinned under every screen (except the privacy policy): always on view, so it is
+                // the steadiest earner. It takes no room at all when there is no ad to show.
+                val pinned: com.dedseec.ddm.ads.Slot? = when {
+                    page == Page.PRIVACY -> null
+                    page != Page.NONE -> com.dedseec.ddm.ads.Slot.PAGE_BANNER
+                    tab == Tab.HOME -> com.dedseec.ddm.ads.Slot.HOME_BANNER
+                    tab == Tab.BROWSER -> com.dedseec.ddm.ads.Slot.BROWSER_BANNER
+                    tab == Tab.STATUS -> com.dedseec.ddm.ads.Slot.STATUS_BANNER
+                    else -> com.dedseec.ddm.ads.Slot.LIST_BANNER
+                }
+                androidx.compose.foundation.layout.Column(inner) {
+                Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (page) {
                         Page.SETTINGS -> SettingsScreen(
                             vm, onBack = { page = Page.NONE }, onAbout = { page = Page.ABOUT }, onTools = { page = Page.TOOLS },
@@ -179,7 +190,22 @@ fun DdmRoot(vm: AppViewModel) {
                         }
                     }
                 }
+                if (pinned != null) {
+                    androidx.compose.runtime.key(pinned) { com.dedseec.ddm.ads.AdSlot(pinned, labelled = false) }
+                }
+                }
             }
+        }
+    }
+
+    // Now and then, moving between tabs and pages shows a full-screen ad a moment after the new screen
+    // is up (Ads decides how often; never in the first seconds after launch).
+    val navCtx = androidx.compose.ui.platform.LocalContext.current
+    var navMoves by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(tab, page) {
+        navMoves++
+        if (navMoves > 1 && page != Page.PRIVACY) {
+            com.dedseec.ddm.ads.AdThen.run(navCtx, com.dedseec.ddm.ads.Slot.NAVIGATION, delayMs = 900) {}
         }
     }
 
@@ -215,7 +241,8 @@ fun DdmRoot(vm: AppViewModel) {
                 Column {
                     Text(
                         "DDM downloads files, videos, reels, statuses and torrents straight to your phone. " +
-                            "It has no account, no ads and no tracking. Links you copy are only read on your device.",
+                            "It has no account and no tracking of what you download, and it's free, paid for by ads. " +
+                            "Links you copy are only read on your device.",
                         color = TextMid,
                     )
                     Text(

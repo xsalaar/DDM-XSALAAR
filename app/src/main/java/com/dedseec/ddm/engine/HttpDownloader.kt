@@ -109,7 +109,11 @@ class HttpDownloader(
     val boostBytes = AtomicLong(0)
 
     companion object {
-        const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36"
+        const val DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+
+        /** Settings > User agent, or DDM's own when that is Automatic. */
+        val UA: String
+            get() = runCatching { DownloadEngine.settingsNow.effectiveUserAgent }.getOrNull() ?: DEFAULT_UA
         private const val BUF = 64 * 1024
         private const val MIN_SPLIT = 1024L * 1024
         private const val MAX_RETRIES = 8

@@ -85,7 +85,7 @@ fun FormatSheetHost(vm: AppViewModel) {
                 is Sheet.Media -> {
                     val ctx = androidx.compose.ui.platform.LocalContext.current
                     MediaContent(s.info, onDownload = { opt ->
-                        com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) { vm.download(s.info, opt) }
+                        run { vm.download(s.info, opt) }
                     })
                 }
                 is Sheet.Error -> ErrorContent(s, onFile = { vm.downloadAsFile(s.url) }, onClose = { vm.closeSheet() })

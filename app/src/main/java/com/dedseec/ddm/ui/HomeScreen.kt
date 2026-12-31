@@ -208,7 +208,6 @@ fun HomeScreen(vm: AppViewModel, onSettings: () -> Unit, onAbout: () -> Unit, on
         }
 
         // A 300x250 card in the Home feed, between the quick actions and the sources.
-        item { com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.FEED_MREC) }
         item { SectionTitle("Download from") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -258,7 +257,6 @@ fun HomeScreen(vm: AppViewModel, onSettings: () -> Unit, onAbout: () -> Unit, on
                 Box(Modifier.padding(bottom = 10.dp)) { TaskRow(t, vm) }
             }
         }
-        item { com.dedseec.ddm.ads.SupportWithAdButton(Modifier.padding(top = 12.dp)) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }

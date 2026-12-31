@@ -225,7 +225,7 @@ private fun DetailsContent(t: DownloadTask, vm: AppViewModel, onTools: () -> Uni
                 Action("Open vault", primary = true) { ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.VaultActivity::class.java)) }
             } else {
                 Action("Open", primary = true) {
-                    com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.OPEN_FILE) { Storage.open(ctx, t.filePath) }
+                    run { Storage.open(ctx, t.filePath) }
                 }
                 Action("Share") { Storage.share(ctx, t.filePath) }
             }
@@ -253,14 +253,14 @@ private fun DetailsContent(t: DownloadTask, vm: AppViewModel, onTools: () -> Uni
         val playable = file != null && (Storage.isVideo(file.name) || Storage.isAudio(file.name))
         if (playable && file != null) {
             Action(if (t.state == TaskState.DONE) "Play" else "Play now") {
-                com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.PLAY_VIDEO) { ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.PlayerActivity::class.java).putExtra(com.dedseec.ddm.PlayerActivity.EXTRA_PATH, file.absolutePath)) }
+                run { ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.PlayerActivity::class.java).putExtra(com.dedseec.ddm.PlayerActivity.EXTRA_PATH, file.absolutePath)) }
             }
         }
         val streamable = t.kind == TaskKind.HTTP && t.state != TaskState.DONE && !com.dedseec.ddm.engine.Mega.isLink(t.url) &&
             (t.mime?.startsWith("video/") == true || t.mime?.startsWith("audio/") == true || Storage.isVideo(name) || Storage.isAudio(name))
         if (streamable) {
             Action("Stream") {
-                com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.PLAY_VIDEO) { ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.PlayerActivity::class.java).putExtra(com.dedseec.ddm.PlayerActivity.EXTRA_TASK, t.id)) }
+                run { ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.PlayerActivity::class.java).putExtra(com.dedseec.ddm.PlayerActivity.EXTRA_TASK, t.id)) }
             }
         }
         if (t.state == TaskState.DONE && file != null) {

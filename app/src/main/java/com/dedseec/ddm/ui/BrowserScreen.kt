@@ -220,6 +220,8 @@ fun BrowserScreen(vm: AppViewModel) {
                         // Security: web pages can't read files on the phone.
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
+                        // Settings > User agent (Automatic keeps the phone's own browser identity).
+                        com.dedseec.ddm.engine.DownloadEngine.settingsNow.effectiveUserAgent?.let { settings.userAgentString = it }
                         val ua = settings.userAgentString
                         webViewClient = object : WebViewClient() {
                             // Watches (never changes) every request: video streams the page plays are remembered

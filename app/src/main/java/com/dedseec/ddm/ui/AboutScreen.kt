@@ -115,15 +115,16 @@ fun AboutScreen(onBack: () -> Unit, onPrivacy: () -> Unit) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "A fast, private download manager for files, videos, reels, Shorts, statuses and torrents — " +
-                        "with multi-part speed, resume, proxy & Tor, and compression tools. No account, free, supported by ads.",
+                        "with multi-part speed, resume, proxy & Tor, and compression tools. No account, no ads, free.",
                     color = TextLo, fontSize = 13.sp, lineHeight = 18.sp,
                 )
             }
 
             Spacer(Modifier.height(16.dp))
+            FollowUsCard()
+            Spacer(Modifier.height(10.dp))
             WindowsPromoCard()
             Spacer(Modifier.height(12.dp))
-            com.dedseec.ddm.ads.SupportWithAdButton()
             Spacer(Modifier.height(12.dp))
             Button(
                 onClick = { openUrl(ctx, Constants.SITE_URL) },
@@ -192,14 +193,8 @@ object PrivacyPolicy {
             "DDM (DedSec Download Manager) is made by ${Constants.ORG_NAME} (\"we\"). " +
             "This policy explains what the app does with your information. Website: ${Constants.SITE_URL}.",
         "Information we collect" to
-            "DDM itself has no account, no sign-in, no analytics and no crash-reporting service. " +
-            "We do not collect or sell personal information, and what you download is never sent to us.",
-        "Advertising" to
-            "DDM is free and is paid for by ads served by Start.io. To show and measure ads, the Start.io SDK may collect " +
-            "your device's advertising ID, IP address, device and app information and how you interact with ads, as described " +
-            "in Start.io's own privacy policy (start.io). Where the law requires it, you are asked for consent before personalised " +
-            "ads are shown. You can reset or delete your advertising ID in your phone's Google / privacy settings. " +
-            "Ads never see the files, links or videos you download.",
+            "None. DDM has no account, no sign-in, no ads, no analytics and no crash-reporting service. " +
+            "We do not collect, store, sell or share any personal information, and nothing you do in the app is sent to us.",
         "Clipboard" to
             "If \"Check clipboard when DDM opens\" is on, DDM reads the text you last copied when you open the app, " +
             "or when you tap the DDM tile, notification shortcut or bubble, to find a link. This happens only on your device. " +

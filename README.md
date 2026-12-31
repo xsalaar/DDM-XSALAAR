@@ -58,7 +58,9 @@ DDM updates itself from here: when a new release appears it offers it, and insta
 Update. It downloads only the APK for your phone's processor, and refuses it unless its SHA-256 matches
 the release and it is signed by the same key as the copy you're running.
 
-DDM is free and supported by ads (Start.io). Ads never see what you download.
+DDM is free, with no ads, no account and no tracking.
+
+**Like it?** Follow us: [YouTube](https://www.youtube.com/@TheDedSec1?sub_confirmation=1) · [Instagram](https://www.instagram.com/ii__dedsec) · [Facebook](https://www.facebook.com/officialdedsec)
 
 ## Screenshots
 
@@ -91,7 +93,7 @@ DDM is free and supported by ads (Start.io). Ads never see what you download.
     <td align="center"><b>Files</b><br><sub>Filter by state and type</sub></td>
     <td align="center"><b>Security centre</b><br><sub>Check a link, scan a file, verify a checksum</sub></td>
     <td align="center"><b>Status saver</b><br><sub>WhatsApp and WA Business</sub></td>
-    <td align="center"><b>About</b><br><sub>No account, free, supported by ads</sub></td>
+    <td align="center"><b>About</b><br><sub>No account, no ads, no tracking</sub></td>
   </tr>
 </table>
 </details>
@@ -218,6 +220,8 @@ DDM is free and supported by ads (Start.io). Ads never see what you download.
 - Videos keep their `.part` files and continue (`--continue`).
 - Optional: "Continue unfinished downloads on start" (Settings › Download conditions).
 
+**Also (v3.8)**: no ads at all; video qualities appear as soon as they are read (the popup opens straight away with "Best"); your login in DDM's browser is used for Instagram / Facebook videos; Settings › User agent.
+
 **Also (v3.7)**: X-ray (look inside ZIP / APK / 7z / RAR / TAR / ISO / torrents / setup files before downloading), a browser that opens on an empty page with tap-to-select-all address bar, screen kept on (dimmed) while formats are searched, engine updates that look after themselves, "Try DDM for Windows".
 
 **Also**: splash screen, About page with dedseec.com, in-app privacy policy, "Rate DDM" prompt, phone + tablet layouts (side rail on wide screens).
@@ -256,10 +260,6 @@ APKs cannot update an existing install, because Android requires the signature t
 
 A tag build **refuses to publish** without the release key, so a release can never go out signed with
 a throwaway key.
-
-**Ads.** DDM uses Start.io through `ads/StartIoNetwork.kt`. The App ID is set once, as `startIoAppId` in
-`app/build.gradle.kts`; a fork should put its own there. Debug builds request test ads. All frequency
-limits are in one block in `ads/Ads.kt`.
 
 ## Releasing (maintainers)
 

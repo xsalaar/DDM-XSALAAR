@@ -93,7 +93,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val key = all.joinToString("\n")
         if (prefs.getString("last_clip", null) == key) return
         prefs.edit().putString("last_clip", key).apply()
-        _detected.value = Detected(url, Links.classify(url), all.size, text ?: url)
+        val type = Links.classify(url)
+        _detected.value = Detected(url, type, all.size, text ?: url)
+        // Start reading the video while the "Download this?" card is still on screen, so its
+        // qualities are usually ready by the time it is tapped.
+        if (type == Links.Type.YOUTUBE || type == Links.Type.SOCIAL) {
+            com.dedseec.ddm.engine.PageExtractor.prefetch(com.dedseec.ddm.engine.DownloadEngine.appContext, url)
+        }
     }
 
     fun dismissDetected() {

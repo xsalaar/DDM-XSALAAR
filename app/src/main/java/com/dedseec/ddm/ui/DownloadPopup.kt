@@ -95,8 +95,6 @@ fun DownloadPopupCard(
             Text("DDM · Download", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
             if (onOpenApp != null) TextButton(onClick = onOpenApp) { Text("Open DDM", color = TextMid, fontSize = 12.sp) }
         }
-        // Banner at the top of the popup, well away from the Download / Cancel buttons at the bottom.
-        com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.POPUP_BANNER, labelled = false)
         when {
             urls.isEmpty() -> {
                 Text("No link found", color = TextHi, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(vertical = 12.dp))
@@ -128,7 +126,7 @@ private fun BatchPart(urls: List<String>, onDone: (String) -> Unit, onCancel: ()
         }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         Button(
-            onClick = { com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) {
+            onClick = { run {
                 val q = DownloadEngine.settingsNow.defaultQuality
                 urls.forEach { url ->
                     when (Links.classify(url)) {
@@ -151,13 +149,30 @@ private fun BatchPart(urls: List<String>, onDone: (String) -> Unit, onCancel: ()
 private fun SinglePart(url: String, request: PopupRequest, onDone: (String) -> Unit, onCancel: () -> Unit) {
     var info by remember(url) { mutableStateOf<PopupInfo?>(null) }
     LaunchedEffect(url) {
-        info = PopupProbe.probe(url, request.headers, request.suggestedName)
+        val first = PopupProbe.probe(url, request.headers, request.suggestedName)
+        info = first
+        val pending = first.pending ?: return@LaunchedEffect
+        // The popup is already usable ("Best"); now wait for the full list of qualities.
+        info = try {
+            val m = kotlinx.coroutines.withTimeout(120_000) { pending.await() }
+            first.copy(name = Storage.sanitize(m.title), media = m, pending = null)
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            first.copy(pending = null, notice = "The site is very slow. \"Best\" downloads the top quality anyway.")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            com.dedseec.ddm.engine.SiteRules.onExtractFailed(com.dedseec.ddm.engine.DownloadEngine.appContext)
+            val why = (e.message ?: "").lines().firstOrNull { it.isNotBlank() }?.removePrefix("ERROR: ")?.take(160)
+            first.copy(pending = null, notice = "Couldn't list the qualities" + (if (why.isNullOrBlank()) "." else ": $why") +
+                " \"Best\" will still try.")
+        }
     }
     val i = info
+    val waiting = i == null || i.pending != null
     // Searching can take a while: keep the screen on (dimmed), and bring the popup back if the user
     // wandered off before the formats arrived.
-    KeepScreenDimmedWhile(i == null)
-    ResurfaceWhenReady(loading = i == null, title = "DDM found the download options")
+    KeepScreenDimmedWhile(waiting)
+    ResurfaceWhenReady(loading = waiting, title = "DDM found the download options")
     if (i == null) {
         Row(Modifier.padding(vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(22.dp), color = Lime, strokeWidth = 2.5.dp)
@@ -286,6 +301,26 @@ private fun InfoForm(i: PopupInfo, request: PopupRequest, onDone: (String) -> Un
                 url = i.url, name = i.name, mime = i.mime, type = i.type,
                 size = i.size, resumable = i.resumable, headers = request.headers,
             )
+        }
+
+        if (i.pending != null) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardHi).padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircularProgressIndicator(Modifier.size(18.dp), color = Lime, strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    val status by com.dedseec.ddm.engine.PageExtractor.status.collectAsState()
+                    Text("Finding every quality…", color = TextHi, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(status ?: "You can tap Download now for the best quality.", color = TextLo, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        } else if (i.notice != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(i.notice, color = TextMid, fontSize = 12.sp,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(CardHi).padding(12.dp))
         }
 
         if (media != null) {
@@ -418,8 +453,7 @@ private fun InfoForm(i: PopupInfo, request: PopupRequest, onDone: (String) -> Un
             val ctx = androidx.compose.ui.platform.LocalContext.current
             Button(
                 enabled = name.isNotBlank() && (media == null || option != null),
-                // The download starts first; a full-screen ad may follow a moment later (see AdThen).
-                onClick = { com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.DOWNLOAD_STARTED) {
+                onClick = { run {
                     val opts = AddOptions(
                         name = Storage.sanitize(name).takeIf { name.isNotBlank() && name != i.name || media != null },
                         subdir = folder,

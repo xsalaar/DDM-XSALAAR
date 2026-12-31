@@ -1,6 +1,7 @@
 package com.dedseec.ddm.engine
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -16,6 +17,13 @@ data class PopupInfo(
     val error: String? = null,
     /** True when the link should be saved with the file downloader (not the video engine). */
     val asFile: Boolean = true,
+    /**
+     * Still being read: the popup opened early with a "Best" choice so nobody stares at a spinner,
+     * and swaps in every quality when this finishes.
+     */
+    val pending: kotlinx.coroutines.Deferred<MediaInfo>? = null,
+    /** A short note shown above the formats, e.g. why the full list couldn't be read. */
+    val notice: String? = null,
 )
 
 /** A link that should open the popup (from Share, the tile, the bubble, the browser, a QR code…). */
@@ -93,20 +101,22 @@ object PopupProbe {
      * that overruns still gets a working "Best available" choice, which downloads the same file the
      * picker's top entry would have.
      */
-    private const val DEADLINE_MS = 5_000L
+    private const val DEADLINE_MS = 3_500L
+
+    /** Reads keep going after the popup is closed, so the next share of the same link is instant. */
+    private val reads = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
 
     /** Video engine first, then the page video finder (hidden player, embedded players). */
     private suspend fun media(url: String, type: Links.Type, headers: Map<String, String>): PopupInfo =
         try {
-            val info = kotlinx.coroutines.withTimeoutOrNull(DEADLINE_MS) {
-                PageExtractor.extract(DownloadEngine.appContext, url, headers)
-            }
+            val job = reads.async { PageExtractor.extract(DownloadEngine.appContext, url, headers) }
+            val info = kotlinx.coroutines.withTimeoutOrNull(DEADLINE_MS) { job.await() }
             if (info != null) {
                 PopupInfo(url, type, Storage.sanitize(info.title), media = info, asFile = false)
             } else {
-                // Out of time. Offer the one choice that needs nothing looked up, and keep looking in
-                // the background so the next share of the same link is instant from the cache.
-                PageExtractor.prefetch(DownloadEngine.appContext, url, headers)
+                // Not ready yet (YouTube, Instagram and Facebook often take a few more seconds on a
+                // phone). Open now with the choice that needs nothing looked up; the popup keeps
+                // waiting on the same read and swaps in every quality when it lands.
                 PopupInfo(
                     url, type, Links.host(url),
                     media = MediaInfo(
@@ -131,6 +141,7 @@ object PopupProbe {
                         ),
                     ),
                     asFile = false,
+                    pending = job,
                 )
             }
         } catch (e: CancellationException) {

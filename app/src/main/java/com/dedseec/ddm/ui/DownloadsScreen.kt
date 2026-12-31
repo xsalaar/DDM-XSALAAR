@@ -49,9 +49,6 @@ import com.dedseec.ddm.ui.theme.TextMid
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import com.dedseec.ddm.ads.nativeAdAt
-import com.dedseec.ddm.ads.Slot
-import com.dedseec.ddm.ads.AdSlot
 import androidx.compose.foundation.lazy.itemsIndexed
 
 private val statusTabs = listOf("All", "Unfinished", "Finished", "Failed")
@@ -150,11 +147,7 @@ fun DownloadsScreen(vm: AppViewModel) {
         }
         itemsIndexed(shown, key = { _, t -> t.id }) { index, t ->
             Box(Modifier.padding(bottom = 10.dp)) { TaskRow(t, vm) }
-            // A card between rows, never before the fourth and never in a short list - see nativeAdAt.
-            if (nativeAdAt(index, shown.size)) AdSlot(Slot.LIST_NATIVE)
         }
-        // The strip at the end of the list, where it is out of the way of the downloads themselves.
-        item { AdSlot(Slot.LIST_BANNER) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }

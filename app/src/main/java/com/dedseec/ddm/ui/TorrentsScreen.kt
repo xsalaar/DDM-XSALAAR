@@ -115,7 +115,6 @@ fun TorrentsScreen(vm: AppViewModel) {
         }
         itemsIndexed(torrents, key = { _, t -> t.id }) { index, t ->
             Box(Modifier.padding(bottom = 10.dp)) { TaskRow(t, vm, onClick = { detailId = t.id }) }
-            if (com.dedseec.ddm.ads.nativeAdAt(index, torrents.size)) com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.TORRENTS_NATIVE)
         }
         item { Spacer(Modifier.height(24.dp)) }
     }

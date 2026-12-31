@@ -12,5 +12,8 @@ object Constants {
     const val REVIEW_URL = "$SITE_URL/ddm#review"
     /** DDM for Windows: offered on the About and Settings screens. */
     const val WINDOWS_URL = "https://github.com/officialdedsec/ddm"
-    const val PRIVACY_UPDATED = "December 30, 2026 (v3.6, ads by Start.io)"
+    const val YOUTUBE_URL = "https://www.youtube.com/@TheDedSec1?sub_confirmation=1"
+    const val INSTAGRAM_URL = "https://www.instagram.com/ii__dedsec"
+    const val FACEBOOK_URL = "https://www.facebook.com/officialdedsec"
+    const val PRIVACY_UPDATED = "December 31, 2026 (v3.8, no ads)"
 }

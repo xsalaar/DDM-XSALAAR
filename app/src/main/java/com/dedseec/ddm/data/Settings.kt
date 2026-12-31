@@ -8,6 +8,16 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ProxyMode(val label: String) { NONE("Direct"), HTTP("HTTP proxy"), SOCKS("SOCKS5 proxy"), TOR("Tor (Orbot)") }
 
 /** Quality used for Quick download and batch links. ASK shows the format picker. */
+/** The browser DDM says it is to websites (downloads, the video engine and the built-in browser). */
+enum class UaChoice(val label: String, val ua: String?) {
+    AUTO("Automatic", null),
+    CHROME_ANDROID("Chrome Android", "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"),
+    CHROME_WINDOWS("Chrome Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+    FIREFOX("Firefox Windows", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0"),
+    SAFARI_IPHONE("Safari iPhone", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1"),
+    CUSTOM("Custom", null),
+}
+
 enum class DefaultQuality(val label: String, val selector: String?, val audio: Boolean = false) {
     ASK("Ask every time", null),
     BEST("Best", "bestvideo+bestaudio/best"),
@@ -92,7 +102,18 @@ data class AppSettings(
     val catchBrowserDownloads: Boolean = false,
     /** After DDM's copy has started, stop the browser's unfinished copy. */
     val catchStopBrowserCopy: Boolean = true,
+    // ---- v3.8: user agent ----
+    val uaChoice: UaChoice = UaChoice.AUTO,
+    val customUserAgent: String = "",
 ) {
+    /** The user agent the user picked, or null for "Automatic" (each part of DDM uses its own best one). */
+    val effectiveUserAgent: String?
+        get() = when (uaChoice) {
+            UaChoice.AUTO -> null
+            UaChoice.CUSTOM -> customUserAgent.trim().takeIf { it.isNotEmpty() && it.length <= 400 && it.none { c -> c < ' ' } }
+            else -> uaChoice.ua
+        }
+
     /** The proxy actually used (Tor = Orbot's local SOCKS port). Null means direct. */
     val effectiveProxy: ProxyConfig?
         get() = when (proxyMode) {
@@ -178,6 +199,8 @@ class SettingsStore(context: Context) {
             boostCapMb = prefs.getInt("boost_cap", d.boostCapMb).coerceIn(0, 100_000),
             catchBrowserDownloads = prefs.getBoolean("catch_dl", d.catchBrowserDownloads),
             catchStopBrowserCopy = prefs.getBoolean("catch_stop", d.catchStopBrowserCopy),
+            uaChoice = enumPref("ua_choice", d.uaChoice),
+            customUserAgent = prefs.getString("ua_custom", d.customUserAgent) ?: "",
         )
     }
 
@@ -229,6 +252,8 @@ class SettingsStore(context: Context) {
             .putInt("boost_cap", s.boostCapMb)
             .putBoolean("catch_dl", s.catchBrowserDownloads)
             .putBoolean("catch_stop", s.catchStopBrowserCopy)
+            .putString("ua_choice", s.uaChoice.name)
+            .putString("ua_custom", s.customUserAgent)
             .apply()
     }
 
@@ -276,7 +301,7 @@ class SettingsStore(context: Context) {
             "link_check" to false, "auto_hash" to false, "auto_strip" to false, "auto_scan" to false, "vt_key" to "",
             "stealth" to false, "cond_charging" to false, "cond_battery" to 0, "cond_cool" to false, "auto_resume" to false,
             "boost" to false, "boost_cap" to 0,
-            "catch_dl" to false, "catch_stop" to false,
+            "catch_dl" to false, "catch_stop" to false, "ua_choice" to "", "ua_custom" to "",
             // "disguise" is not restored from a backup: the launcher icon is switched only from Settings.
         )
         private val KNOWN_KEYS = DEFAULT_TYPES.keys

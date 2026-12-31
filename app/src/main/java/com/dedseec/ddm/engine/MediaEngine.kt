@@ -9,6 +9,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.mapper.VideoFormat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -74,6 +75,51 @@ object MediaEngine {
         StreamRules.keepHeaders(headers).forEach { (k, v) -> req.addOption("--add-header", "$k:$v") }
     }
 
+    /**
+     * What every engine call gets besides the page's own headers:
+     *  - the user agent from Settings, when one is picked (Automatic lets the engine choose per site,
+     *    which is what YouTube needs);
+     *  - the site's cookies from DDM's browser, when you've logged in there. Instagram and Facebook
+     *    hide many reels and videos from visitors who aren't logged in; with these, the engine sees
+     *    what you see. They go only to that same site.
+     */
+    private fun withSessionHeaders(url: String, headers: Map<String, String>): Map<String, String> {
+        val out = LinkedHashMap(headers)
+        if (out.keys.none { it.equals("User-Agent", true) }) {
+            DownloadEngine.settingsNow.effectiveUserAgent?.let { out["User-Agent"] = it }
+        }
+        if (out.keys.none { it.equals("Cookie", true) }) {
+            runCatching { android.webkit.CookieManager.getInstance().getCookie(url) }.getOrNull()
+                ?.takeIf { it.isNotBlank() && it.length < 8000 }
+                ?.let { out["Cookie"] = it }
+        }
+        return out
+    }
+
+    /**
+     * Share links carry tracking tags (YouTube "si", Instagram "igsh", Facebook "mibextid"...). They
+     * change nothing about the video, but make the same video look like a new link, so it misses
+     * the cache. Dropped before reading.
+     */
+    fun cleanLink(url: String): String {
+        val hashAt = url.indexOf('#')
+        val fragment = if (hashAt >= 0) url.substring(hashAt) else ""
+        val noFrag = if (hashAt >= 0) url.substring(0, hashAt) else url
+        val qAt = noFrag.indexOf('?')
+        if (qAt < 0) return url
+        val junk = setOf("si", "igsh", "igshid", "mibextid", "rdid", "share_url", "feature", "fbclid", "gclid", "app", "ref", "s")
+        val kept = noFrag.substring(qAt + 1).split('&').filter { p ->
+            val k = p.substringBefore('=').lowercase(Locale.ROOT)
+            k.isNotEmpty() && k !in junk && !k.startsWith("utm_")
+        }
+        val base = noFrag.substring(0, qAt)
+        return (if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")) + fragment
+    }
+
+    /** Reads already running, so a second ask for the same link (popup + picker, prefetch) shares one. */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Deferred<MediaInfo>>()
+    private val readScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
     // Reading a link means starting Python and talking to the site, which is most of the wait. Three
     // things cut it down: remembering what was just read, paying the start-up cost once in the
     // background instead of on the first share, and asking the engine for less work.
@@ -96,7 +142,7 @@ object MediaEngine {
     }
 
     /** Drops what was remembered for one link, so Refresh really re-reads it. */
-    fun forget(url: String) = synchronized(recent) { recent.remove(url); Unit }
+    fun forget(url: String) = synchronized(recent) { recent.remove(cleanLink(url)); Unit }
 
     @Volatile
     private var warmed = false
@@ -116,9 +162,22 @@ object MediaEngine {
         }.apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
-    suspend fun fetchInfo(url: String, proxy: ProxyConfig?, headers: Map<String, String> = emptyMap()): MediaInfo = withContext(Dispatchers.IO) {
+    suspend fun fetchInfo(url: String, proxy: ProxyConfig?, headers: Map<String, String> = emptyMap()): MediaInfo {
         requireWebUrl(url)
-        cached(url)?.let { return@withContext it }
+        val clean = cleanLink(url)
+        cached(clean)?.let { return it.copy(url = url) }
+        val key = clean + "\u0000" + headers.hashCode() + "\u0000" + proxy?.asUrl().orEmpty()
+        val job = inFlight[key]?.takeIf { it.isActive } ?: readScope.async {
+            try {
+                readInfo(clean, proxy, headers).also { if (hasAnyFormat(it)) remember(clean, it) }
+            } finally { inFlight.remove(key) }
+        }.also { inFlight[key] = it }
+        return job.await().copy(url = url)
+    }
+
+    private fun hasAnyFormat(m: MediaInfo) = m.withSound.isNotEmpty() || m.videoOnly.isNotEmpty() || m.audioOnly.isNotEmpty()
+
+    private suspend fun readInfo(url: String, proxy: ProxyConfig?, headers: Map<String, String>): MediaInfo = withContext(Dispatchers.IO) {
         val req = YoutubeDLRequest(url).addOption("--no-playlist")
         // Less work for the same answer: no progress chatter to parse, give up on a dead server
         // rather than hanging, and one retry instead of three - a link that fails twice is not going
@@ -131,7 +190,7 @@ object MediaEngine {
         // things the picker never shows, each of them another round trip.
         req.addOption("--no-check-formats")
         if (proxy != null) req.addOption("--proxy", proxy.asUrl())
-        addHeaders(req, headers)
+        addHeaders(req, withSessionHeaders(url, headers))
         val info = YoutubeDL.getInfo(req)
         val formats: List<VideoFormat> = info.formats ?: emptyList()
         if (isTikTok(url)) tiktokInfo(url, info.title ?: info.fulltitle ?: "TikTok video", info.thumbnail, info.duration, info.uploader, formats)?.let {
@@ -287,8 +346,8 @@ object MediaEngine {
         val req = YoutubeDLRequest(t.url)
         req.addOption("--no-playlist")
         req.addOption("--no-mtime")
-        // Streams found on a page need the page's Referer / cookies.
-        addHeaders(req, t.headers)
+        // Streams found on a page need the page's Referer / cookies (and your login, see withSessionHeaders).
+        addHeaders(req, withSessionHeaders(t.url, t.headers))
         val requested = t.formatSelector ?: "bestvideo+bestaudio/best"
         val selector = if (isTikTok(t.url) && requested.startsWith("best") && t.convertTo == null) {
             tiktokSelector(Regex("""height<=(\d+)""").find(requested)?.groupValues?.get(1)?.toIntOrNull())

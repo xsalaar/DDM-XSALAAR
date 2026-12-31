@@ -58,15 +58,6 @@
         android:theme="@style/Theme.DDM"
         android:usesCleartextTraffic="true">
 
-        <!-- Start.io ads. The App ID is set once, in app/build.gradle.kts (startIoAppId). -->
-        <meta-data
-            android:name="com.startapp.sdk.APPLICATION_ID"
-            android:value="${startIoAppId}" />
-        <!-- Start.io's own "return ads"; DDM shows its own app-open ad with its own rules instead. -->
-        <meta-data
-            android:name="com.startapp.sdk.RETURN_ADS_ENABLED"
-            android:value="false" />
-
         <!-- Not exported: the launcher opens it through the alias below; other apps can't send it commands. -->
         <activity
             android:name=".MainActivity"

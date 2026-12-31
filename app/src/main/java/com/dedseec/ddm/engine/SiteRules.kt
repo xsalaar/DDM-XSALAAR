@@ -63,7 +63,10 @@ object SiteRules {
         if (looping) return
         looping = true
         scope.launch {
-            kotlinx.coroutines.delay(SETTLE)
+            // A fresh install still has the engine that shipped inside the APK, often weeks old, and
+            // YouTube / Instagram / Facebook break old engines first. Update it almost straight away.
+            val neverUpdated = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_ENGINE_OK_AT, 0L) == 0L
+            kotlinx.coroutines.delay(if (neverUpdated) 6_000L else SETTLE)
             // Not just once per launch: the process can live for days, so keep checking quietly.
             while (true) {
                 runCatching { refresh(app, force = false) }

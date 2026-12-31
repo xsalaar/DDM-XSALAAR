@@ -21,8 +21,8 @@ android {
         applicationId = "com.dedseec.ddm"
         minSdk = 28          // Android 9 (Pie)
         targetSdk = 36       // Android 16, current Play requirement
-        versionCode = 9
-        versionName = "3.7.0"
+        versionCode = 10
+        versionName = "3.8.0"
 
         // Phones and tablets only: 32-bit x86 (old emulators) added ~48 MB to the universal APK for nobody.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -30,12 +30,6 @@ android {
         buildConfigField("boolean", "ALLOW_YOUTUBE", "true")
         buildConfigField("boolean", "HAS_BUBBLE", "true")
         buildConfigField("boolean", "ENGINE_UPDATES", "true")
-
-        // Start.io App ID: the ONE place to put it (portal.start.io > Apps). Used by the manifest and the code.
-        // Until it is replaced, debug builds show Start.io test ads and release builds show nothing.
-        val startIoAppId = "211727427"
-        manifestPlaceholders["startIoAppId"] = startIoAppId
-        buildConfigField("String", "START_IO_APP_ID", "\"$startIoAppId\"")
     }
 
     signingConfigs {
@@ -124,10 +118,6 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-
-    // Ads: Start.io. Only ads/StartIoNetwork.kt touches it; everything else goes through the AdNetwork
-    // interface, so swapping networks is one new file and one line in DdmApp.
-    implementation("com.startapp:inapp-sdk:5.3.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")

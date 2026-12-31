@@ -173,7 +173,6 @@ fun StatusScreen(vm: AppViewModel) {
                 StatusTile(model = f, isVideo = Storage.isVideo(f.name), saved = true, onOpen = { previewSaved = f }, onSave = { Storage.share(ctx, f.absolutePath) })
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.FEED_MREC) }
         item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(24.dp)) }
     }
 

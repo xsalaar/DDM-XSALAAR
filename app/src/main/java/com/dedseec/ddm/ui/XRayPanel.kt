@@ -85,7 +85,9 @@ fun XRayPanel(
 ) {
     val kind = remember(name, mime, type) { XRay.kindFor(name, mime, type) } ?: return
     var state by remember(url) { mutableStateOf<XState>(XState.Idle) }
-    var attempt by remember(url) { mutableIntStateOf(0) }
+    // Opens by itself (it only reads the file's table of contents, a few small requests). A magnet asks
+    // the torrent network and can take a minute, so that one waits for a tap.
+    var attempt by remember(url) { mutableIntStateOf(if (kind == XRay.Kind.MAGNET) 0 else 1) }
     // Folding the panel away keeps the answer, so opening it again doesn't fetch twice.
     var cached by remember(url) { mutableStateOf<XRayResult?>(null) }
 

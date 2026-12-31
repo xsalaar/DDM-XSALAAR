@@ -150,16 +150,6 @@ fun DdmRoot(vm: AppViewModel) {
             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                 val inner = if (tab == Tab.BROWSER && page == Page.NONE) Modifier.fillMaxSize()
                 else Modifier.fillMaxHeight().widthIn(max = 840.dp).fillMaxWidth()
-                // One banner pinned under every screen (except the privacy policy): always on view, so it is
-                // the steadiest earner. It takes no room at all when there is no ad to show.
-                val pinned: com.dedseec.ddm.ads.Slot? = when {
-                    page == Page.PRIVACY -> null
-                    page != Page.NONE -> com.dedseec.ddm.ads.Slot.PAGE_BANNER
-                    tab == Tab.HOME -> com.dedseec.ddm.ads.Slot.HOME_BANNER
-                    tab == Tab.BROWSER -> com.dedseec.ddm.ads.Slot.BROWSER_BANNER
-                    tab == Tab.STATUS -> com.dedseec.ddm.ads.Slot.STATUS_BANNER
-                    else -> com.dedseec.ddm.ads.Slot.LIST_BANNER
-                }
                 androidx.compose.foundation.layout.Column(inner) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (page) {
@@ -190,24 +180,11 @@ fun DdmRoot(vm: AppViewModel) {
                         }
                     }
                 }
-                if (pinned != null) {
-                    androidx.compose.runtime.key(pinned) { com.dedseec.ddm.ads.AdSlot(pinned, labelled = false) }
-                }
                 }
             }
         }
     }
 
-    // Now and then, moving between tabs and pages shows a full-screen ad a moment after the new screen
-    // is up (Ads decides how often; never in the first seconds after launch).
-    val navCtx = androidx.compose.ui.platform.LocalContext.current
-    var navMoves by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    LaunchedEffect(tab, page) {
-        navMoves++
-        if (navMoves > 1 && page != Page.PRIVACY) {
-            com.dedseec.ddm.ads.AdThen.run(navCtx, com.dedseec.ddm.ads.Slot.NAVIGATION, delayMs = 900) {}
-        }
-    }
 
     FormatSheetHost(vm)
 
@@ -232,6 +209,10 @@ fun DdmRoot(vm: AppViewModel) {
         page = Page.TOOLS
     })
 
+    // "Support us" - once, right after the welcome screen on the first launch after installing.
+    val followCtx = LocalContext.current
+    var showFollow by remember { mutableStateOf(FollowPrompt.shouldShow(followCtx)) }
+
     if (!settings.acceptedPrivacy && page != Page.PRIVACY) {
         AlertDialog(
             onDismissRequest = {},
@@ -241,7 +222,7 @@ fun DdmRoot(vm: AppViewModel) {
                 Column {
                     Text(
                         "DDM downloads files, videos, reels, statuses and torrents straight to your phone. " +
-                            "It has no account and no tracking of what you download, and it's free, paid for by ads. " +
+                            "It has no account and no tracking of what you download, and no ads, and it's free. " +
                             "Links you copy are only read on your device.",
                         color = TextMid,
                     )
@@ -261,6 +242,8 @@ fun DdmRoot(vm: AppViewModel) {
                 TextButton(onClick = { openPrivacy(Page.NONE) }) { Text("Privacy policy", color = Lime) }
             },
         )
+    } else if (showFollow && page == Page.NONE) {
+        FollowUsDialog(onClose = { FollowPrompt.markShown(followCtx); showFollow = false })
     } else if (askReview && page == Page.NONE) {
         ReviewDialog(vm)
     }

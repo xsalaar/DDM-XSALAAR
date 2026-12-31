@@ -178,7 +178,7 @@ fun TaskRow(t: DownloadTask, vm: AppViewModel, onClick: (() -> Unit)? = null) {
                     IconButton(onClick = {
                         // Private downloads open only through the locked vault.
                         if (t.toVault) ctx.startActivity(android.content.Intent(ctx, com.dedseec.ddm.VaultActivity::class.java))
-                        else com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.OPEN_FILE) {
+                        else run {
                             Storage.open(ctx, t.filePath)
                         }
                     }) { Icon(Icons.Rounded.OpenInNew, "Open", tint = Lime) }

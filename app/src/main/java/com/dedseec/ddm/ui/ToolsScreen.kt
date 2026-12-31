@@ -143,7 +143,7 @@ fun ToolsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
                 jobs.forEach { j ->
                     DCard(Modifier.padding(bottom = 10.dp), onClick = if (j.state == ToolState.DONE) ({
-                        com.dedseec.ddm.ads.AdThen.run(ctx, com.dedseec.ddm.ads.Slot.OPEN_FILE) { Storage.open(ctx, j.output) }
+                        run { Storage.open(ctx, j.output) }
                     }) else null) {
                         Text(j.title, color = TextHi, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(j.kind, color = TextLo, fontSize = 12.sp)
@@ -161,8 +161,6 @@ fun ToolsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(32.dp))
-            // The strip at the foot of the tools list: after the tools, not above them.
-            com.dedseec.ddm.ads.AdSlot(com.dedseec.ddm.ads.Slot.TOOLS_BANNER)
         }
     }
 

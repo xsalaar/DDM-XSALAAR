@@ -94,9 +94,10 @@ fun SettingsScreen(
             BoosterSection(vm)
             BrowserCatchSection(vm)
             Spacer(Modifier.height(16.dp))
+            FollowUsCard()
+            Spacer(Modifier.height(10.dp))
             WindowsPromoCard()
             Spacer(Modifier.height(10.dp))
-            com.dedseec.ddm.ads.SupportWithAdButton()
 
             SectionTitle("Connections & queue")
             DCard {
@@ -167,6 +168,42 @@ fun SettingsScreen(
                     "The built-in browser itself is not proxied; files you download from it are.",
                     color = TextLo, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+
+            SectionTitle("User agent")
+            DCard {
+                Text("Identify DDM to websites as", color = TextHi, fontWeight = FontWeight.Bold)
+                Text(
+                    "Used for downloads, the video engine and DDM's browser. Keep Automatic unless a site refuses " +
+                        "downloads or shows the wrong page; a desktop browser can unlock some sites.",
+                    color = TextLo, fontSize = 11.sp, lineHeight = 15.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                ChipRow(com.dedseec.ddm.data.UaChoice.entries.map { it.label }, s.uaChoice.ordinal) { i ->
+                    vm.updateSettings { it.copy(uaChoice = com.dedseec.ddm.data.UaChoice.entries[i]) }
+                }
+                if (s.uaChoice == com.dedseec.ddm.data.UaChoice.CUSTOM) {
+                    Spacer(Modifier.height(8.dp))
+                    var custom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(s.customUserAgent) }
+                    OutlinedTextField(
+                        value = custom,
+                        onValueChange = { v -> custom = v.replace("\n", "").take(400); vm.updateSettings { it.copy(customUserAgent = custom) } },
+                        label = { Text("Custom user agent") },
+                        placeholder = { Text("Mozilla/5.0 (...)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Lime, cursorColor = Lime, focusedTextColor = TextHi, unfocusedTextColor = TextHi,
+                        ),
+                        maxLines = 4,
+                    )
+                }
+                val shown = s.effectiveUserAgent
+                Text(
+                    if (shown != null) shown else "Automatic: each site gets the identity that works best for it.",
+                    color = TextLo, fontSize = 10.sp, fontFamily = Mono, lineHeight = 13.sp,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+                Text("Applies to new downloads now; the browser uses it the next time it opens.", color = TextLo, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
             }
 
             SectionTitle("Network & files")

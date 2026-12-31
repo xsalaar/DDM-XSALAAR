@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -190,6 +191,29 @@ private fun SocialButton(sc: Social, done: Boolean, onClick: () -> Unit) {
             }
         }
     }
+}
+
+/** Opens the usage guide again (About and Settings). */
+@Composable
+fun HowToUseCard(modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.fillMaxWidth().clip(shape).background(CardHi)
+            .border(1.dp, Line, shape)
+            .clickable { open = true }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.MenuBook, null, tint = Lime, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("How to use DDM", color = TextHi, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            Text("A one-minute tour of every feature.", color = TextLo, fontSize = 12.sp)
+        }
+        Text("Open", color = Lime, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    }
+    if (open) UsageGuide(onDone = { open = false })
 }
 
 /** The same three buttons as a card, for About and Settings. */

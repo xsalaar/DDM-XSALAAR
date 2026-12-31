@@ -212,6 +212,8 @@ fun DdmRoot(vm: AppViewModel) {
     // "Support us" - once, right after the welcome screen on the first launch after installing.
     val followCtx = LocalContext.current
     var showFollow by remember { mutableStateOf(FollowPrompt.shouldShow(followCtx)) }
+    // The usage guide comes first (once after installing), then the follow screen.
+    var showGuide by remember { mutableStateOf(UsageGuidePrompt.shouldShow(followCtx)) }
 
     if (!settings.acceptedPrivacy && page != Page.PRIVACY) {
         AlertDialog(
@@ -242,6 +244,8 @@ fun DdmRoot(vm: AppViewModel) {
                 TextButton(onClick = { openPrivacy(Page.NONE) }) { Text("Privacy policy", color = Lime) }
             },
         )
+    } else if (showGuide && page == Page.NONE) {
+        UsageGuide(onDone = { UsageGuidePrompt.markShown(followCtx); showGuide = false })
     } else if (showFollow && page == Page.NONE) {
         FollowUsDialog(onClose = { FollowPrompt.markShown(followCtx); showFollow = false })
     } else if (askReview && page == Page.NONE) {

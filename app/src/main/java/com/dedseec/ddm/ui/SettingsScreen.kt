@@ -94,6 +94,8 @@ fun SettingsScreen(
             BoosterSection(vm)
             BrowserCatchSection(vm)
             Spacer(Modifier.height(16.dp))
+            HowToUseCard()
+            Spacer(Modifier.height(10.dp))
             FollowUsCard()
             Spacer(Modifier.height(10.dp))
             WindowsPromoCard()

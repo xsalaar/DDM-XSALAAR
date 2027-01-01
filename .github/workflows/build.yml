@@ -1,4 +1,4 @@
-name: Build DDM
+name: Build DDM 
 
 # Every push to main: builds release APKs and keeps them as a workflow artifact (for testing).
 # A version tag (v3.7.0): builds, signs with the release key, and publishes a GitHub Release with

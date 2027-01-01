@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
@@ -110,6 +111,13 @@ fun BrowserScreen(vm: AppViewModel) {
     var pageTitle by remember { mutableStateOf<String?>(null) }
     val found by vm.browserStreams.count.collectAsState()
     val focus = LocalFocusManager.current
+    // Desktop site: starts on when a computer's user agent is picked in Settings.
+    var desktop by rememberSaveable {
+        mutableStateOf(isDesktopUserAgent(com.dedseec.ddm.engine.DownloadEngine.settingsNow.effectiveUserAgent))
+    }
+    var desktopMode by remember { mutableStateOf<DesktopMode?>(null) }
+    // Read from the WebView's network thread, which may not touch view.settings.
+    val activeUa = remember { java.util.concurrent.atomic.AtomicReference("") }
 
     BackHandler(enabled = canBack) { webView?.goBack() }
 
@@ -186,6 +194,19 @@ fun BrowserScreen(vm: AppViewModel) {
             )
             IconButton(onClick = { webView?.reload() }) { Icon(Icons.Rounded.Refresh, "Reload", tint = TextMid) }
             IconButton(onClick = {
+                val mode = desktopMode ?: return@IconButton
+                desktop = !desktop
+                activeUa.set(mode.apply(desktop, com.dedseec.ddm.engine.DownloadEngine.settingsNow.effectiveUserAgent))
+                // An "m." address stays the phone site whatever the browser says it is.
+                if (desktop && current.contains("://m.")) {
+                    webView?.loadUrl(current.replaceFirst("://m.", "://www."))
+                } else {
+                    webView?.reload()
+                }
+            }) {
+                Icon(Icons.Rounded.DesktopWindows, if (desktop) "Desktop site on" else "Desktop site off", tint = if (desktop) Lime else TextMid)
+            }
+            IconButton(onClick = {
                 // Home = the empty page: nothing loaded, address cleared, ready to type.
                 webView?.stopLoading()
                 webView?.loadUrl(BLANK_URL)
@@ -220,15 +241,17 @@ fun BrowserScreen(vm: AppViewModel) {
                         // Security: web pages can't read files on the phone.
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
-                        // Settings > User agent (Automatic keeps the phone's own browser identity).
-                        com.dedseec.ddm.engine.DownloadEngine.settingsNow.effectiveUserAgent?.let { settings.userAgentString = it }
-                        val ua = settings.userAgentString
+                        // Settings > User agent (Automatic keeps the phone's own browser identity),
+                        // switched to a computer's identity and layout while Desktop site is on.
+                        val mode = DesktopMode(this)
+                        activeUa.set(mode.apply(desktop, com.dedseec.ddm.engine.DownloadEngine.settingsNow.effectiveUserAgent))
+                        desktopMode = mode
                         webViewClient = object : WebViewClient() {
                             // Watches (never changes) every request: video streams the page plays are remembered
                             // for Grab media, with their Referer and the browser's user agent.
                             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
                                 val u = request?.url?.toString() ?: return null
-                                vm.browserStreams.onRequest(u, request.requestHeaders, current, ua)
+                                vm.browserStreams.onRequest(u, request.requestHeaders, current, activeUa.get())
                                 return null
                             }
 
@@ -248,6 +271,10 @@ fun BrowserScreen(vm: AppViewModel) {
                                     showAddress(url)
                                     pageTitle = null
                                 }
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                mode.onPageFinished()
                             }
 
                             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
